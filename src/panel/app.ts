@@ -1710,11 +1710,7 @@ function renderPeriodView(
       ? (() => {
           const d = new Date(allTimeStats.archive.frozenBeforeMs)
           const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-          return `<div class="tp-kpi-meta" style="margin-top:-2px">${escapeHtml(
-            msg.navShort.all === '全部'
-              ? `已固化 ${dateStr} 之前历史 · 每周日自动更新`
-              : `Frozen before ${dateStr} · updates Sundays`
-          )}</div>`
+          return `<div class="tp-kpi-meta">${escapeHtml(msg.allTimeArchiveNote(dateStr))}</div>`
         })()
       : ''
 
@@ -1740,7 +1736,6 @@ function renderPeriodView(
       </div>
     </div>
     ${sourceFilterStripHtml}
-    ${archiveNoteHtml}
     ${
       scope === 'worktree' && (snap.workspace.project || snap.workspace.name)
         ? `<div class="tp-kpi-meta" style="margin-top:-2px">${escapeHtml(
@@ -1751,9 +1746,7 @@ function renderPeriodView(
   `
 
   if (periodKey === 'all' && isLoadingAllTime && !allTimeStats) {
-    return `${periodSwitchHtml}<div class="tp-empty">${escapeHtml(
-      msg.navShort.all === '全部' ? '正在加载并固化历史用量…' : 'Loading all-time archive…'
-    )}</div>`
+    return `${periodSwitchHtml}<div class="tp-empty">${escapeHtml(msg.allTimeLoading)}</div>`
   }
 
   const provenanceStripHtml = renderPeriodProvenanceStripHtml(period, sourceFilter, msg)
@@ -1765,6 +1758,7 @@ function renderPeriodView(
       <div class="tp-stats-hero-left">
         ${renderCostKpiHtml(period.tokens, msg)}
         <div class="tp-kpi-meta">${escapeHtml(msg.periodCostLabel)} · ${escapeHtml(msg.avgLabel)} ${period.tps.avgTps.toFixed(1)} · ${escapeHtml(msg.peakLabel)} ${period.tps.peakTps.toFixed(1)} tok/s</div>
+        ${archiveNoteHtml}
       </div>
       <div class="tp-stats-hero-right">
         <div class="tp-kpi-value">${formatTokens(period.tokens.total)}</div>

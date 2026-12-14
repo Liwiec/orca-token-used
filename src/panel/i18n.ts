@@ -106,6 +106,8 @@ export interface UiMessages {
   quotaWeeklyOnlyHint: string
   quotaResetCredits: (count: number) => string
   quotaNextExpiry: (when: string) => string
+  allTimeArchiveNote: (date: string) => string
+  allTimeLoading: string
   quotaLocalUsage5h: string
   quotaLocalUsage7d: string
   quotaTurnsShort: (count: number) => string
@@ -272,6 +274,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: '僅含每週額度 · 無 5 小時上限',
     quotaResetCredits: (count) => `${count} 次重置額度`,
     quotaNextExpiry: (when) => `到期 ${when}`,
+    allTimeArchiveNote: (date) => `已固化 ${date} 之前的歷史 · 每日自動更新`,
+    allTimeLoading: '正在載入並固化歷史用量…',
     quotaLocalUsage5h: '本機 5h',
     quotaLocalUsage7d: '本機 7d',
     quotaTurnsShort: (count) => `${count} 輪`,
@@ -447,6 +451,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: '仅含每周额度 · 无 5 小时上限',
     quotaResetCredits: (count) => `${count} 次重置额度`,
     quotaNextExpiry: (when) => `到期 ${when}`,
+    allTimeArchiveNote: (date) => `已固化 ${date} 之前的历史 · 每日自动更新`,
+    allTimeLoading: '正在加载并固化历史用量…',
     quotaLocalUsage5h: '本地 5h',
     quotaLocalUsage7d: '本地 7d',
     quotaTurnsShort: (count) => `${count} 轮`,
@@ -622,6 +628,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: 'Weekly-only plan · No 5h limit',
     quotaResetCredits: (count) => `${count} reset credits`,
     quotaNextExpiry: (when) => `exp ${when}`,
+    allTimeArchiveNote: (date) => `Frozen before ${date} · updates daily`,
+    allTimeLoading: 'Loading all-time archive…',
     quotaLocalUsage5h: 'Local 5h',
     quotaLocalUsage7d: 'Local 7d',
     quotaTurnsShort: (count) => `${count} turns`,
@@ -797,6 +805,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: '週間プランのみ · 5時間枠なし',
     quotaResetCredits: (count) => `リセット枠 ${count}`,
     quotaNextExpiry: (when) => `期限 ${when}`,
+    allTimeArchiveNote: (date) => `${date} より前の履歴を確定済み · 毎日更新`,
+    allTimeLoading: '全期間の履歴を読み込み中…',
     quotaLocalUsage5h: 'ローカル 5h',
     quotaLocalUsage7d: 'ローカル 7d',
     quotaTurnsShort: (count) => `${count} 回`,
@@ -972,6 +982,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: '주간 전용 플랜 · 5시간 한도 없음',
     quotaResetCredits: (count) => `리셋 크레딧 ${count}`,
     quotaNextExpiry: (when) => `만료 ${when}`,
+    allTimeArchiveNote: (date) => `${date} 이전 기록 고정됨 · 매일 업데이트`,
+    allTimeLoading: '전체 기록을 불러오는 중…',
     quotaLocalUsage5h: '로컬 5h',
     quotaLocalUsage7d: '로컬 7d',
     quotaTurnsShort: (count) => `${count} 턴`,
@@ -1147,6 +1159,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaWeeklyOnlyHint: 'Pouze týdenní plán · bez 5h limitu',
     quotaResetCredits: (count) => `Resetovacích kreditů: ${count}`,
     quotaNextExpiry: (when) => `vyprší ${when}`,
+    allTimeArchiveNote: (date) => `Historie před ${date} uzamčena · aktualizace denně`,
+    allTimeLoading: 'Načítání celé historie…',
     quotaLocalUsage5h: 'Lokálně 5h',
     quotaLocalUsage7d: 'Lokálně 7d',
     quotaTurnsShort: (count) => `${count} kol`,

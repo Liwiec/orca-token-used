@@ -4,6 +4,7 @@ import { buildDashboardSnapshot } from './aggregator'
 import {
   buildAllTimeStatsPayload,
   computeFreezeBoundaryMs,
+  FREEZE_AGE_DAYS,
   freezeArchiveEntries,
   parseAllTimeArchive,
   shouldRunScheduledFreeze,
@@ -66,13 +67,13 @@ function makeSession(
   }
 }
 
-describe('Frozen All-time archive & Sunday roll-up', () => {
-  it('freezes >31d turns once with locked pricing and never re-prices them when pricing changes', () => {
+describe('Frozen All-time archive & daily roll-up', () => {
+  it('freezes >21d turns once with locked pricing and never re-prices them when pricing changes', () => {
     // 2026-12-06 is a Sunday
     const sunday1 = new Date(2026, 11, 6, 10, 0, 0).getTime()
     const boundary1 = computeFreezeBoundaryMs(sunday1)
     const oldTurnTs = boundary1 - 45 * 86_400_000 // ~76 days old
-    const midTurnTs = boundary1 + 2 * 86_400_000 // inside rolling 31d window on sunday1, aged out by sunday2
+    const midTurnTs = boundary1 + 2 * 86_400_000 // inside the unfrozen window on sunday1, aged out by sunday2
     const recentTurnTs = sunday1 - 2 * 86_400_000
 
     const sessions = [
@@ -161,22 +162,39 @@ describe('Frozen All-time archive & Sunday roll-up', () => {
     })
     assert.ok(zhHtml.includes('data-tab="all"'))
     assert.ok(zhHtml.includes('全部'))
-    assert.ok(zhHtml.includes('每周日自动更新'))
+    assert.ok(zhHtml.includes('每日自动更新'))
   })
 
-  it('triggers scheduled freeze only on Sunday (once per Sunday) or after >=7d catch-up', () => {
-    const sunday = new Date(2026, 11, 6, 9, 0, 0).getTime()
-    const archive = freezeArchiveEntries(null, [], new PricingEngine(), sunday)
+  it('triggers the scheduled freeze once per local calendar day', () => {
+    const day1 = new Date(2026, 11, 6, 9, 0, 0).getTime()
+    const archive = freezeArchiveEntries(null, [], new PricingEngine(), day1)
 
-    // Same Sunday later -> false
-    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 6, 20, 0, 0).getTime()), false)
-    // Wednesday (+3d) -> false
-    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 9, 10, 0, 0).getTime()), false)
-    // Saturday (+6d) -> false
-    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 12, 23, 0, 0).getTime()), false)
-    // Next Sunday (+7d) -> true
-    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 13, 8, 0, 0).getTime()), true)
-    // Missed Sunday, next Tuesday (+9d) -> true (catch-up)
+    assert.equal(shouldRunScheduledFreeze(null, day1), true, 'Never frozen -> initial freeze')
+    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 6, 23, 59, 0).getTime()), false)
+    assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 7, 0, 1, 0).getTime()), true)
     assert.equal(shouldRunScheduledFreeze(archive, new Date(2026, 11, 15, 10, 0, 0).getTime()), true)
+  })
+
+  it('freezes a turn before Claude Code would delete its transcript (30-day default cleanup)', () => {
+    const DAY = 86_400_000
+    const day1 = new Date(2026, 11, 1, 12, 0, 0).getTime()
+    // A session whose only turn was its last activity: Claude Code deletes the file at day 30.
+    const turnTs = day1 - 10 * DAY
+    const sessions = [makeSession('claude', 'c-short', turnTs, 400_000, 40_000)]
+    const pricing = new PricingEngine()
+
+    let archive = freezeArchiveEntries(null, [], pricing, day1)
+    let frozenAtAgeDays: number | null = null
+    // Daily roll-ups while the transcript still exists (age < 30 days)
+    for (let d = 1; d <= 30 && frozenAtAgeDays === null; d++) {
+      const now = day1 + d * DAY
+      const ageDays = Math.floor((now - turnTs) / DAY)
+      if (ageDays >= 30) break
+      archive = freezeArchiveEntries(archive, sessions, pricing, now)
+      if (archive.entries.some((e) => e.agent === 'claude')) frozenAtAgeDays = ageDays
+    }
+    assert.ok(frozenAtAgeDays !== null, 'Turn must be frozen while its transcript still exists')
+    assert.ok(frozenAtAgeDays <= FREEZE_AGE_DAYS + 1, `Frozen at age ${frozenAtAgeDays}d`)
+    assert.ok(FREEZE_AGE_DAYS + 7 < 30, 'Keeps at least a week of slack before the 30-day cleanup')
   })
 })

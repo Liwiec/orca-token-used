@@ -849,6 +849,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   let pollTimer: ReturnType<typeof setInterval> | null = null
   let pricingTimer: ReturnType<typeof setInterval> | null = null
   let quotaTimer: ReturnType<typeof setInterval> | null = null
+  let allTimeFreezeTimer: ReturnType<typeof setInterval> | null = null
+  let allTimeFreezeStartupTimer: ReturnType<typeof setTimeout> | null = null
   let quotaWarmupTimer: ReturnType<typeof setTimeout> | null = null
   let statusDebounceTimer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
@@ -1809,15 +1811,16 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
   }
 
-  // Weekly Sunday background roll-up (only if archive was already initialized)
-  if (allTimeArchive && shouldRunScheduledFreeze(allTimeArchive, Date.now())) {
-    setTimeout(() => {
-      if (stopped) return
-      void ensureAllTimeArchive(false).catch(() => {
-        // Ignore background weekly freeze error
-      })
-    }, 15_000)
+  // Daily background roll-up, only once the user has opened All-time and an archive exists.
+  // Checked hourly because Orca often stays open across days.
+  const runScheduledFreeze = (): void => {
+    if (stopped || !allTimeArchive || !shouldRunScheduledFreeze(allTimeArchive, Date.now())) return
+    void ensureAllTimeArchive(false).catch(() => {
+      // Ignore background freeze error; the next check retries
+    })
   }
+  allTimeFreezeStartupTimer = setTimeout(runScheduledFreeze, 15_000)
+  allTimeFreezeTimer = setInterval(runScheduledFreeze, 60 * 60_000)
 
   if (hadQuotaCache && disabledAgents.size > 0) await persistQuotaCache()
 
@@ -2214,6 +2217,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (quotaTimer) {
       clearInterval(quotaTimer)
       quotaTimer = null
+    }
+    if (allTimeFreezeTimer) {
+      clearInterval(allTimeFreezeTimer)
+      allTimeFreezeTimer = null
+    }
+    if (allTimeFreezeStartupTimer) {
+      clearTimeout(allTimeFreezeStartupTimer)
+      allTimeFreezeStartupTimer = null
     }
     clearQuotaWarmupTimer()
     if (statusDebounceTimer) {

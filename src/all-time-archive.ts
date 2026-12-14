@@ -17,7 +17,13 @@ import type { SessionTranscriptState } from './parsers'
 import type { PricingEngine } from './pricing'
 
 export const ALL_TIME_ARCHIVE_STORAGE_KEY = 'allTimeArchive.v1'
-export const FREEZE_AGE_DAYS = 31
+/**
+ * Turns older than this are frozen into the archive. Claude Code deletes transcripts 30 days
+ * after their last activity by default (`cleanupPeriodDays`), so the boundary must sit well
+ * inside that window: with a daily roll-up a turn is frozen at 21-22 days, leaving about a week
+ * of slack for days when Orca is not running.
+ */
+export const FREEZE_AGE_DAYS = 21
 export const DEEP_SCAN_LOOKBACK_DAYS = 3650
 export const MAX_ARCHIVE_STORAGE_BYTES = 200 * 1024
 
@@ -122,21 +128,15 @@ export function computeFreezeBoundaryMs(now = Date.now()): number {
 }
 
 /**
- * Scheduled weekly Sunday roll-up:
- * - If never frozen (`!archive` or `frozenBeforeMs === 0`), returns true (initial freeze).
- * - Otherwise runs once on Sunday (`getDay() === 0` and not yet frozen today), or catches up
- *   if >= 7 days have elapsed since the last freeze (e.g. machine was off on Sunday).
+ * Daily roll-up: true when the archive was never frozen or was last frozen on an earlier
+ * local calendar day.
  */
 export function shouldRunScheduledFreeze(
   archive: AllTimeArchiveV1 | null,
   now = Date.now()
 ): boolean {
   if (!archive || archive.frozenBeforeMs <= 0) return true
-  const todayKey = toLocalDateKey(now)
-  const isSunday = new Date(now).getDay() === 0
-  if (isSunday && archive.lastFreezeDateKey !== todayKey) return true
-  if (now - archive.lastFrozenAt >= 7 * DAY_MS) return true
-  return false
+  return archive.lastFreezeDateKey !== toLocalDateKey(now)
 }
 
 /**
