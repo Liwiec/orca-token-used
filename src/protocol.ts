@@ -2,7 +2,9 @@ import type {} from 'orca'
 
 export type AgentKind = 'claude' | 'codex' | 'antigravity' | 'gemini'
 
-export type DashboardTab = 'live' | 'sessions' | 'day' | 'week' | 'month' | 'quotas'
+export type PeriodTab = 'day' | 'week' | 'month' | 'all'
+
+export type DashboardTab = 'live' | 'sessions' | PeriodTab | 'quotas'
 
 export type ViewTab = DashboardTab
 
@@ -268,6 +270,25 @@ export interface ScopedPeriodsSnapshot {
   }
 }
 
+export interface AllTimeArchiveMeta {
+  frozenBeforeMs: number
+  lastFrozenAt: number
+  lastFreezeDateKey: string
+  frozenEntryCount: number
+  archiveBytes: number
+}
+
+export interface AllTimeStatsPayload {
+  generatedAt: number
+  all: PeriodSummary
+  worktree: PeriodSummary
+  bySource?: {
+    orca: { all: PeriodSummary; worktree: PeriodSummary }
+    external: { all: PeriodSummary; worktree: PeriodSummary }
+  }
+  archive: AllTimeArchiveMeta
+}
+
 export interface PricingStatus {
   source: 'online' | 'cache' | 'builtin'
   syncedAt: number | null
@@ -487,6 +508,10 @@ declare module 'orca' {
     'quotas.refresh': {
       input: Record<string, never>
       output: QuotasSnapshot
+    }
+    'stats.allTime': {
+      input: { forceFreeze?: boolean }
+      output: AllTimeStatsPayload
     }
     'view.set': {
       input: { tab?: ViewTab; scope?: ScopeMode; locale?: string; liveAgentKey?: string | null }

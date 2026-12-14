@@ -14,6 +14,17 @@ import {
   stripGitRefPrefix,
   type WorkspaceRuntimeContext
 } from './aggregator'
+import {
+  ALL_TIME_ARCHIVE_STORAGE_KEY,
+  buildAllTimeStatsPayload,
+  DEEP_SCAN_LOOKBACK_DAYS,
+  freezeArchiveEntries,
+  needsDeepScanForFreeze,
+  parseAllTimeArchive,
+  shouldRunScheduledFreeze,
+  type AllTimeArchiveV1,
+  type AllTimeSessionInput
+} from './all-time-archive'
 import { cleanConversationTitle, inferAgentFromTerminalTitle, isGenericTerminalTabLabel, type JournalIndex } from './journal'
 import {
   isOrcaCliErrorPayload,
@@ -56,7 +67,7 @@ import {
 } from './scanner'
 
 const LOCALE_STORAGE_KEY = 'lastLocale.v1'
-const VALID_TABS: readonly ViewTab[] = ['live', 'sessions', 'day', 'week', 'month', 'quotas']
+const VALID_TABS: readonly ViewTab[] = ['live', 'sessions', 'day', 'week', 'month', 'all', 'quotas']
 export const MAX_TAB_TITLE_CONCURRENCY = 3
 export const BOT_OWNERSHIP_TTL_MS = 60_000
 export const WORKTREE_PS_ARGS = ['worktree', 'ps', '--environment', 'local', '--limit', '500', '--json'] as const
@@ -827,6 +838,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const pricing = new PricingEngine()
   const quotas = new QuotaEngine(customQuotaEngineOptionsForTests ?? undefined)
   const scanner = new TranscriptScanner()
+  let allTimeArchive: AllTimeArchiveV1 | null = null
+  let allTimeFreezeInFlight: Promise<AllTimeArchiveV1> | null = null
 
   let pricingSyncHours = 6
   let livePollSeconds = 2
@@ -1673,21 +1686,137 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   let hadQuotaCache = false
   try {
-    const [cachedPricing, cachedHist, cachedQuotas, savedLocale] = await Promise.all([
+    const [cachedPricing, cachedHist, cachedQuotas, savedLocale, cachedAllTime] = await Promise.all([
       orca.storage.get(PRICING_STORAGE_KEY),
       orca.storage.get(HISTORICAL_CACHE_STORAGE_KEY),
       orca.storage.get(QUOTAS_STORAGE_KEY),
-      orca.storage.get(LOCALE_STORAGE_KEY)
+      orca.storage.get(LOCALE_STORAGE_KEY),
+      orca.storage.get(ALL_TIME_ARCHIVE_STORAGE_KEY)
     ])
     if (cachedPricing) pricing.loadFromCache(cachedPricing)
     if (cachedHist) scanner.hydrateHistoricalCache(cachedHist)
     if (cachedQuotas) quotas.loadFromCache(cachedQuotas)
+    if (cachedAllTime) allTimeArchive = parseAllTimeArchive(cachedAllTime)
     hadQuotaCache = Boolean(cachedQuotas)
     if (typeof savedLocale === 'string' && savedLocale.trim()) {
       currentLocale = savedLocale.trim()
     }
   } catch {
     // Proceed cleanly on cold start
+  }
+
+  const toAllTimeSessionInputs = (rawSessions: readonly SessionTranscriptState[]): AllTimeSessionInput[] => {
+    const focusedPathNorm = runtime.focusedPath ? normalizeFsPath(runtime.focusedPath) : null
+    return rawSessions.map((state) => {
+      const cwdNorm = state.cwd ? normalizeFsPath(state.cwd) : null
+      const matchedWs = cwdNorm
+        ? runtime.knownWorkspaces.find((w) => {
+            if (!w.path) return false
+            const wp = normalizeFsPath(w.path)
+            return cwdNorm === wp || cwdNorm.startsWith(`${wp}/`)
+          })
+        : undefined
+      const projectLabel = matchedWs
+        ? matchedWs.project && matchedWs.name && matchedWs.project !== matchedWs.name
+          ? `${matchedWs.project} / ${matchedWs.name}`
+          : matchedWs.project || matchedWs.name || 'Global'
+        : state.cwd
+          ? path.basename(state.cwd) || 'Global'
+          : 'Global'
+      const projectKey = projectLabel.toLowerCase()
+      const inWorktree = Boolean(
+        focusedPathNorm &&
+          cwdNorm &&
+          (cwdNorm === focusedPathNorm || cwdNorm.startsWith(`${focusedPathNorm}/`))
+      )
+      const provKind = state.sourceDirKind
+      const provenance =
+        provKind === 'external-app'
+          ? 'external'
+          : provKind === 'shared-cli'
+            ? 'cli'
+            : 'orca'
+      const fallbackModelLabel =
+        state.model ||
+        (state.agent === 'claude'
+          ? 'Claude'
+          : state.agent === 'codex'
+            ? 'Codex'
+            : state.agent === 'antigravity'
+              ? 'Antigravity'
+              : 'Gemini')
+      return {
+        state,
+        projectKey,
+        projectLabel,
+        botKey: '__manual__',
+        botLabel: 'Manual workspace',
+        botIsManual: true,
+        provenance,
+        inWorktree,
+        fallbackModelLabel
+      }
+    })
+  }
+
+  const ensureAllTimeArchive = async (forceFreeze = false): Promise<AllTimeArchiveV1> => {
+    const now = Date.now()
+    if (!forceFreeze && allTimeArchive && !shouldRunScheduledFreeze(allTimeArchive, now)) {
+      return allTimeArchive
+    }
+    if (allTimeFreezeInFlight) return allTimeFreezeInFlight
+    const run = (async (): Promise<AllTimeArchiveV1> => {
+      let scanSessions: SessionTranscriptState[]
+      if (needsDeepScanForFreeze(allTimeArchive, 65, now)) {
+        // One-time deep scan using a temporary scanner that is discarded immediately after freeze
+        const deepScanner = new TranscriptScanner({
+          homeDir: scanner.getHomeDir(),
+          orcaAppDirs: [...scanner.getOrcaAppDirs()],
+          lookbackDays: DEEP_SCAN_LOOKBACK_DAYS
+        })
+        deepScanner.setDisabledAgents(disabledAgents)
+        scanSessions = await deepScanner.scanAsync({
+          timeSliceMs: 12,
+          shouldStop: () => stopped
+        })
+      } else {
+        scanSessions = lastScannedSessions.length > 0 ? lastScannedSessions : scanner.getSessions()
+      }
+      const nextArchive = freezeArchiveEntries(
+        allTimeArchive,
+        toAllTimeSessionInputs(scanSessions),
+        pricing,
+        now
+      )
+      allTimeArchive = nextArchive
+      if (!stopped) {
+        try {
+          await orca.storage.set(
+            ALL_TIME_ARCHIVE_STORAGE_KEY,
+            nextArchive as unknown as import('orca/worker').JsonValue
+          )
+        } catch {
+          // Ignore storage error; keep in-memory archive for current session
+        }
+      }
+      return nextArchive
+    })()
+    allTimeFreezeInFlight = run
+    try {
+      return await run
+    } finally {
+      if (allTimeFreezeInFlight === run) allTimeFreezeInFlight = null
+    }
+  }
+
+  // Weekly Sunday background roll-up (only if archive was already initialized)
+  if (allTimeArchive && shouldRunScheduledFreeze(allTimeArchive, Date.now())) {
+    setTimeout(() => {
+      if (stopped) return
+      void ensureAllTimeArchive(false).catch(() => {
+        // Ignore background weekly freeze error
+      })
+    }, 15_000)
   }
 
   if (hadQuotaCache && disabledAgents.size > 0) await persistQuotaCache()
@@ -1810,6 +1939,27 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
           alertPercent: quotaAlertPercent
         }
       )
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('stats.allTime', async (input) => {
+      const archive = await ensureAllTimeArchive(Boolean(input?.forceFreeze))
+      const recentSessions = lastScannedSessions.length > 0 ? lastScannedSessions : scanner.getSessions()
+      const enabledAgents = ALL_AGENTS.filter((a) => !disabledAgents.has(a))
+      const focusedLabel =
+        runtime.focusedProject && runtime.focusedName && runtime.focusedProject !== runtime.focusedName
+          ? `${runtime.focusedProject} / ${runtime.focusedName}`
+          : runtime.focusedProject || runtime.focusedName || null
+      const payload = buildAllTimeStatsPayload({
+        archive,
+        recentSessions: toAllTimeSessionInputs(recentSessions),
+        pricing,
+        enabledAgents,
+        focusedProjectKey: focusedLabel ? focusedLabel.toLowerCase() : null,
+        now: Date.now()
+      })
+      return sanitizeJsonValue(payload)
     })
   )
 
