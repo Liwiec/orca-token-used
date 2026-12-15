@@ -30,7 +30,7 @@ The plugin uses Orca's `trusted-worker` profile. Orca will show the requested ac
 - Status-bar summary with quota waterlines in the tooltip, a compact quota badge appended when `quotaAlertPercent` triggers, and unified warning/danger severity thresholds synced across the status bar and Quotas dashboard gauges (plus configurable daily spend warnings).
 - Online pricing refresh from OpenRouter and models.dev covering Anthropic, OpenAI, Google, and DeepSeek models (including Vertex, Bedrock, and `openai-codex` gateway IDs), with offline built-in rates and honest unavailable-cost indicators (`—` / `$x.xx*`).
 - Localized panel UI in Traditional Chinese, Simplified Chinese, English, Japanese, Korean, and Czech.
-- Light and dark Orca themes.
+- Built-in panel theme switcher dropdown (icon-only trigger in the top-right header) with **Follow Orca** (syncs with Orca's native light/dark theme), **Terminal** (fixed dark charcoal monospace monitor), and **Low-Vision 3A** (pure-black WCAG AAA high-contrast dark mode with enlarged text, reduced motion, and explicit text status tags), persisted locally with 6-locale labels and narrow-width (`360px`) compatibility.
 
 ## Reading Live TPS
 

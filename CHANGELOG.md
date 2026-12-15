@@ -2,6 +2,21 @@
 
 All notable changes to Token Pulse are documented in this file.
 
+## [0.3.1] - 2026-12-15
+
+### Added
+
+- **Header icon-only theme switcher dropdown (`Follow Orca` / `Terminal` / `Low-Vision 3A`)**: Added a compact icon-only theme dropdown in the top-right header (`src/panel/app.ts`, `src/panel/styles.css`, `src/panel/race.ts`) to switch on demand between **Follow Orca** (automatically synced with Orca's dark/light appearance), **Terminal** (fixed dark charcoal monospace telemetry monitor), and **Low-Vision 3A** (pure `#000000` high-contrast dark mode achieving WCAG AAA `11.11:1`–`21.0:1` contrast ratios, enlarged typography, reduced motion, and explicit text status tags so state never relies on color alone), persisted via `localStorage` (`tp.theme`) and applied synchronously on module load (`data-tp-theme`) for CSP-safe zero-FOUC rendering across narrow `360px` and `640px` layouts (#42).
+- **6-locale theme i18n & unit test coverage**: Localized all theme menu labels, descriptions, tooltips, and Low-Vision 3A status tags across `zh-TW`, `zh-CN`, `en`, `ja`, `ko`, and `cs` (`src/panel/i18n.ts`), and added `src/theme-switcher.test.ts` (#42).
+
+### Changed
+
+- **Refreshed showcase screenshots**: Updated README and directory showcase screenshots to reflect the `v0.3.0` de-carded UI and F1 Live Race track (#41).
+
+### Notes
+
+- **Rollback note**: No manifest capabilities (still 6) or persisted worker storage schemas changed in `v0.3.1`; rolling back is a clean `git revert`.
+
 ## [0.3.0] - 2026-12-11
 
 ### Changed
