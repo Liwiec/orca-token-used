@@ -132,6 +132,20 @@ export interface UiMessages {
   quotaOtherAccounts: string
   quotaActiveAccountBadge: string
   quotaStatusOk: string
+  themeMenuAriaLabel: string
+  themeTriggerTooltip: (themeLabel: string) => string
+  themeOptions: Record<'orca' | 'terminal' | 'aaa', { label: string; description: string }>
+  aaaStatusTags: {
+    working: string
+    thinking: string
+    waiting: string
+    blocked: string
+    done: string
+    quotaNormal: string
+    quotaWarn: string
+    quotaCrit: string
+    cacheLow: string
+  }
   states: Record<AgentRunState, string>
   agentNames: Record<AgentKind, string>
 }
@@ -295,6 +309,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: '帳號列表',
     quotaActiveAccountBadge: '使用中',
     quotaStatusOk: '正常',
+    themeMenuAriaLabel: '面板主題選單',
+    themeTriggerTooltip: (themeLabel) => `切換面板主題（目前：${themeLabel}）`,
+    themeOptions: {
+      orca: {
+        label: '跟隨 Orca',
+        description: '自動同步 Orca 外觀深淺主題'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: '固定深碳黑終端與等寬字監控風格'
+      },
+      aaa: {
+        label: '視弱友善 3A',
+        description: '純黑高對比、放大字級與狀態文字標記'
+      }
+    },
+    aaaStatusTags: {
+      working: '執行中',
+      thinking: '思考中',
+      waiting: '等待中',
+      blocked: '已阻擋',
+      done: '已完成',
+      quotaNormal: '正常',
+      quotaWarn: '警戒',
+      quotaCrit: '危急',
+      cacheLow: '偏低'
+    },
     states: {
       working: '執行中',
       waiting: '待命中',
@@ -466,6 +507,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: '账号列表',
     quotaActiveAccountBadge: '使用中',
     quotaStatusOk: '正常',
+    themeMenuAriaLabel: '面板主题菜单',
+    themeTriggerTooltip: (themeLabel) => `切换面板主题（当前：${themeLabel}）`,
+    themeOptions: {
+      orca: {
+        label: '跟随 Orca',
+        description: '自动同步 Orca 外观深浅主题'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: '固定深碳黑终端与等宽字监控风格'
+      },
+      aaa: {
+        label: '视弱友好 3A',
+        description: '纯黑高对比、放大字号与状态文字标记'
+      }
+    },
+    aaaStatusTags: {
+      working: '运行中',
+      thinking: '思考中',
+      waiting: '等待中',
+      blocked: '已阻塞',
+      done: '已完成',
+      quotaNormal: '正常',
+      quotaWarn: '警戒',
+      quotaCrit: '危急',
+      cacheLow: '偏低'
+    },
     states: {
       working: '运行中',
       waiting: '待命中',
@@ -637,6 +705,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: 'Accounts',
     quotaActiveAccountBadge: 'active',
     quotaStatusOk: 'OK',
+    themeMenuAriaLabel: 'Panel theme menu',
+    themeTriggerTooltip: (themeLabel) => `Switch panel theme (Current: ${themeLabel})`,
+    themeOptions: {
+      orca: {
+        label: 'Follow Orca',
+        description: 'Match Orca dark or light appearance'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: 'Fixed dark charcoal monospace monitor'
+      },
+      aaa: {
+        label: 'Low-Vision 3A',
+        description: 'Pure black AAA contrast, larger text & labels'
+      }
+    },
+    aaaStatusTags: {
+      working: 'RUNNING',
+      thinking: 'THINK',
+      waiting: 'WAIT',
+      blocked: 'BLOCKED',
+      done: 'DONE',
+      quotaNormal: 'OK',
+      quotaWarn: 'WARN',
+      quotaCrit: 'CRIT',
+      cacheLow: 'LOW'
+    },
     states: {
       working: 'working',
       waiting: 'waiting',
@@ -808,6 +903,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: 'アカウント',
     quotaActiveAccountBadge: '有効',
     quotaStatusOk: '正常',
+    themeMenuAriaLabel: 'パネルテーマメニュー',
+    themeTriggerTooltip: (themeLabel) => `パネルテーマを切替（現在：${themeLabel}）`,
+    themeOptions: {
+      orca: {
+        label: 'Orca に連動',
+        description: 'Orca のダーク／ライト外観に自動追従'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: '固定チャコール背景と等幅フォント監視'
+      },
+      aaa: {
+        label: '視覚配慮 3A',
+        description: '純黒高コントラスト・大きめ文字・状態ラベル'
+      }
+    },
+    aaaStatusTags: {
+      working: '実行中',
+      thinking: '思考中',
+      waiting: '待機中',
+      blocked: '停止中',
+      done: '完了',
+      quotaNormal: '正常',
+      quotaWarn: '注意',
+      quotaCrit: '危険',
+      cacheLow: '低'
+    },
     states: {
       working: '実行中',
       waiting: '待機中',
@@ -979,6 +1101,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: '계정 목록',
     quotaActiveAccountBadge: '활성',
     quotaStatusOk: '정상',
+    themeMenuAriaLabel: '패널 테마 메뉴',
+    themeTriggerTooltip: (themeLabel) => `패널 테마 전환 (현재: ${themeLabel})`,
+    themeOptions: {
+      orca: {
+        label: 'Orca 따르기',
+        description: 'Orca 다크/라이트 테마 자동 동기화'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: '고정 다크 차콜 터미널과 고정폭 모니터링'
+      },
+      aaa: {
+        label: '저시력 3A',
+        description: '순흑 고대비, 큰 글씨와 텍스트 상태 표기'
+      }
+    },
+    aaaStatusTags: {
+      working: '실행',
+      thinking: '사고',
+      waiting: '대기',
+      blocked: '차단',
+      done: '완료',
+      quotaNormal: '정상',
+      quotaWarn: '주의',
+      quotaCrit: '위험',
+      cacheLow: '낮음'
+    },
     states: {
       working: '작업 중',
       waiting: '대기 중',
@@ -1150,6 +1299,33 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quotaOtherAccounts: 'Účty',
     quotaActiveAccountBadge: 'aktivní',
     quotaStatusOk: 'OK',
+    themeMenuAriaLabel: 'Nabídka motivu panelu',
+    themeTriggerTooltip: (themeLabel) => `Přepnout motiv panelu (aktuální: ${themeLabel})`,
+    themeOptions: {
+      orca: {
+        label: 'Podle Orca',
+        description: 'Automaticky sladit tmavý a světlý vzhled Orca'
+      },
+      terminal: {
+        label: 'Terminal',
+        description: 'Tmavý terminál a neproporcionální písmo'
+      },
+      aaa: {
+        label: 'Slabozrací 3A',
+        description: 'Čistě černý AAA kontrast, větší písmo a štítky'
+      }
+    },
+    aaaStatusTags: {
+      working: 'BĚŽÍ',
+      thinking: 'MYSLÍ',
+      waiting: 'ČEKÁ',
+      blocked: 'BLOK.',
+      done: 'HOTOVO',
+      quotaNormal: 'OK',
+      quotaWarn: 'POZOR',
+      quotaCrit: 'KRIT.',
+      cacheLow: 'NÍZKÁ'
+    },
     states: {
       working: 'pracuje',
       waiting: 'čeká',

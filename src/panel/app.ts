@@ -62,11 +62,50 @@ import {
 } from './i18n'
 import { PROVIDER_LOGO_DATA } from './provider-logos'
 
-const AGENT_COLORS: Record<AgentKind, string> = {
-  claude: '#f97316',
-  codex: '#10b981',
-  antigravity: '#a855f7',
-  gemini: '#38bdf8'
+export type PanelTheme = 'orca' | 'terminal' | 'aaa'
+export const PANEL_THEMES: readonly PanelTheme[] = ['orca', 'terminal', 'aaa']
+export const THEME_STORAGE_KEY = 'tp.theme'
+
+export function normalizePanelTheme(value: unknown): PanelTheme {
+  return value === 'terminal' || value === 'aaa' || value === 'orca' ? value : 'orca'
+}
+
+export function readStoredPanelTheme(): PanelTheme {
+  try {
+    if (typeof localStorage === 'undefined') return 'orca'
+    return normalizePanelTheme(localStorage.getItem(THEME_STORAGE_KEY))
+  } catch {
+    return 'orca'
+  }
+}
+
+export function applyPanelThemeToDocument(theme: PanelTheme): void {
+  if (typeof document === 'undefined' || !document.documentElement) return
+  const rootEl = document.documentElement as HTMLElement & {
+    dataset?: DOMStringMap
+    setAttribute?: (name: string, value: string) => void
+  }
+  if (rootEl.dataset) {
+    rootEl.dataset.tpTheme = theme
+  } else if (typeof rootEl.setAttribute === 'function') {
+    rootEl.setAttribute('data-tp-theme', theme)
+  }
+}
+
+export function shouldReducePanelMotion(theme: PanelTheme, mediaMatches = false): boolean {
+  return theme === 'aaa' || mediaMatches
+}
+
+// Apply persisted theme synchronously on module load before first render (CSP-safe, zero FOUC)
+if (typeof document !== 'undefined') {
+  applyPanelThemeToDocument(readStoredPanelTheme())
+}
+
+export const AGENT_COLORS: Record<AgentKind, string> = {
+  claude: 'var(--tp-claude)',
+  codex: 'var(--tp-codex)',
+  antigravity: 'var(--tp-antigravity)',
+  gemini: 'var(--tp-gemini)'
 }
 
 export const TAB_ORDER: readonly ViewTab[] = ['live', 'sessions', 'day', 'week', 'month', 'quotas']
@@ -94,8 +133,17 @@ export const TAB_ICONS_SVG: Record<ViewTab, string> = {
 }
 
 /** Dynamic multi-wave + energy spark emblem for header branding */
-const BRAND_EMBLEM_SVG = `<svg viewBox="0 0 24 24" fill="none"><path class="tp-wave-path" d="M2 14.5C4.5 14.5 5.2 7.5 7.8 7.5C10.4 7.5 11.2 17.5 13.8 17.5C16.4 17.5 17.2 9.5 19.6 9.5C21 9.5 21.5 12 22 12" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.2 2.8L9.6 9.4H13.4L11.2 15.6L16.4 8.2H12.6L13.2 2.8Z" fill="#facc15" fill-opacity="0.92"/></svg>`
+const BRAND_EMBLEM_SVG = `<svg viewBox="0 0 24 24" fill="none"><path class="tp-wave-path" d="M2 14.5C4.5 14.5 5.2 7.5 7.8 7.5C10.4 7.5 11.2 17.5 13.8 17.5C16.4 17.5 17.2 9.5 19.6 9.5C21 9.5 21.5 12 22 12" stroke="var(--tp-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.2 2.8L9.6 9.4H13.4L11.2 15.6L16.4 8.2H12.6L13.2 2.8Z" fill="var(--tp-cost)" fill-opacity="0.95"/></svg>`
 
+const THEME_TRIGGER_ICONS_SVG: Record<PanelTheme, string> = {
+  orca: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>`,
+  terminal: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+  aaa: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`
+}
+
+const THEME_CARET_SVG = `<svg class="tp-theme-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 4.5 6 7.5 9 4.5"/></svg>`
+
+const THEME_CHECK_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`
 
 const REFRESH_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`
 
@@ -781,15 +829,15 @@ export function renderIoWaveformSvg(
             <rect x="0" y="0" width="${IO_WAVE_WIDTH}" height="${IO_WAVE_HEIGHT}"/>
           </clipPath>
           <linearGradient id="${strokeGradId}" gradientUnits="userSpaceOnUse" x1="0" y1="${IO_WAVE_PAD_TOP}" x2="0" y2="${IO_WAVE_BOTTOM_Y}">
-            <stop offset="0%" stop-color="#facc15"/>
-            <stop offset="34%" stop-color="#a3e635"/>
-            <stop offset="64%" stop-color="#10b981"/>
-            <stop offset="100%" stop-color="#10b981"/>
+            <stop offset="0%" stop-color="var(--tp-wave-top, #facc15)"/>
+            <stop offset="34%" stop-color="var(--tp-wave-mid, #a3e635)"/>
+            <stop offset="64%" stop-color="var(--tp-wave-bot, #10b981)"/>
+            <stop offset="100%" stop-color="var(--tp-wave-bot, #10b981)"/>
           </linearGradient>
           <linearGradient id="${fillGradId}" gradientUnits="userSpaceOnUse" x1="0" y1="${IO_WAVE_PAD_TOP}" x2="0" y2="${IO_WAVE_BOTTOM_Y}">
-            <stop offset="0%" stop-color="#facc15" stop-opacity="0.22"/>
-            <stop offset="46%" stop-color="#10b981" stop-opacity="0.11"/>
-            <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
+            <stop offset="0%" stop-color="var(--tp-wave-top, #facc15)" stop-opacity="0.22"/>
+            <stop offset="46%" stop-color="var(--tp-wave-bot, #10b981)" stop-opacity="0.11"/>
+            <stop offset="100%" stop-color="var(--tp-wave-bot, #10b981)" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
         <line
@@ -805,6 +853,7 @@ export function renderIoWaveformSvg(
         <g clip-path="url(#${clipId})">
           <path data-io-path="${channel}-area" d="${areaPath}" fill="url(#${fillGradId})"/>
           <path
+            class="tp-io-wave-stroke"
             data-io-path="${channel}-stroke"
             d="${strokePath}"
             fill="none"
@@ -959,7 +1008,7 @@ export function renderLiveAgentDetailHtml(
   const cacheHitPct = computeCacheHitPercent(agent.tokens)
   const cacheHitHtml =
     cacheHitPct !== null
-      ? `<span class="tp-cache-hit${cacheHitPct < 50 ? ' tp-cache-hit-low' : ''}" data-io-text="cache-hit">${escapeHtml(msg.cacheShort)} ${cacheHitPct}%</span>`
+      ? `<span class="tp-cache-hit-group"><span class="tp-cache-hit${cacheHitPct < 50 ? ' tp-cache-hit-low' : ''}" data-io-text="cache-hit">${escapeHtml(msg.cacheShort)} ${cacheHitPct}%</span><span class="tp-aaa-status-tag tp-aaa-status-cache-low" data-io-cache-low="1" data-aaa-cache-low="1"${cacheHitPct < 50 ? '' : ' hidden'}>${escapeHtml(msg.aaaStatusTags.cacheLow)}</span></span>`
       : ''
 
   const outWave = renderIoWaveformSvg(agent.outSeries, 'out')
@@ -1196,7 +1245,7 @@ function renderLiveView(
   const liveCacheHit = computeCacheHitPercent(tokens)
   const liveCacheHtml =
     liveCacheHit !== null
-      ? ` <span class="tp-hero-sep">·</span> <span class="tp-cache-hit${liveCacheHit < 50 ? ' tp-cache-hit-low' : ''}">${liveCacheHit}%</span>`
+      ? ` <span class="tp-hero-sep">·</span> <span class="tp-cache-hit${liveCacheHit < 50 ? ' tp-cache-hit-low' : ''}">${liveCacheHit}%</span>${liveCacheHit < 50 ? `<span class="tp-aaa-status-tag tp-aaa-status-cache-low" data-aaa-cache-low="1">${escapeHtml(msg.aaaStatusTags.cacheLow)}</span>` : ''}`
       : ''
 
   const kpiHtml = `
@@ -1266,8 +1315,10 @@ function renderLiveView(
     const cacheHit = computeCacheHitPercent(a.tokens)
     const cacheHtml =
       cacheHit !== null && a.tokens.total >= 5000
-        ? `<span class="tp-cache-hit${cacheHit < 50 ? ' tp-cache-hit-low' : ''}">${escapeHtml(msg.cacheShort)} ${cacheHit}%</span>`
+        ? `<span class="tp-cache-hit-group"><span class="tp-cache-hit${cacheHit < 50 ? ' tp-cache-hit-low' : ''}">${escapeHtml(msg.cacheShort)} ${cacheHit}%</span>${cacheHit < 50 ? `<span class="tp-aaa-status-tag tp-aaa-status-cache-low" data-aaa-cache-low="1">${escapeHtml(msg.aaaStatusTags.cacheLow)}</span>` : ''}</span>`
         : ''
+    const aaaLiveStateKey = isThinking ? 'thinking' : a.state
+    const aaaLiveStateHtml = `<span class="tp-aaa-status-tag tp-aaa-status-live-${aaaLiveStateKey}" data-aaa-live-state="${aaaLiveStateKey}">${escapeHtml(msg.aaaStatusTags[aaaLiveStateKey])}</span>`
     const avgHtml =
       a.tps.avgTps > 0
         ? `<span class="tp-session-avg">${escapeHtml(msg.avgLabel)} ${formatRateTokPerSec(a.tps.avgTps)}</span>`
@@ -1298,6 +1349,7 @@ function renderLiveView(
         <div class="tp-live-row-l1">
           <div class="tp-live-title-wrap">
             ${nested ? '<span class="tp-subagent-marker" aria-hidden="true">↳</span>' : ''}
+            ${aaaLiveStateHtml}
             <div class="tp-session-title tp-title-${a.state}" title="${escapeHtml(a.title)}">${escapeHtml(a.title)}</div>
           </div>
           <div class="tp-live-card-right">
@@ -1579,7 +1631,7 @@ function renderSessionsView(
     const cacheHit = computeCacheHitPercent(s.tokens)
     const cacheHtml =
       cacheHit !== null && s.tokens.total >= 5000
-        ? `<span class="tp-cache-hit${cacheHit < 50 ? ' tp-cache-hit-low' : ''}">${escapeHtml(msg.cacheShort)} ${cacheHit}%</span>`
+        ? `<span class="tp-cache-hit-group"><span class="tp-cache-hit${cacheHit < 50 ? ' tp-cache-hit-low' : ''}">${escapeHtml(msg.cacheShort)} ${cacheHit}%</span>${cacheHit < 50 ? `<span class="tp-aaa-status-tag tp-aaa-status-cache-low" data-aaa-cache-low="1">${escapeHtml(msg.aaaStatusTags.cacheLow)}</span>` : ''}</span>`
         : ''
     const metaParts = [
       `<span class="tp-agent-inline tp-agent-txt-${s.agent}">${escapeHtml(msg.agentNames[s.agent])}</span>`,
@@ -1597,7 +1649,7 @@ function renderSessionsView(
         <div class="tp-session-main">
           <div class="tp-session-l1">
             <div class="tp-session-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
-            ${s.active ? `<span class="tp-session-active-tag"><i class="tp-dot" style="background:#10b981;margin-right:3px" aria-hidden="true"></i>${escapeHtml(msg.activeBadge)}</span>` : ''}
+            ${s.active ? `<span class="tp-session-active-tag"><i class="tp-dot" style="background:var(--tp-status-working);margin-right:3px" aria-hidden="true"></i>${escapeHtml(msg.activeBadge)}</span>` : ''}
           </div>
           <div class="tp-session-l2">
             <div class="tp-meta-inline">
@@ -1750,7 +1802,7 @@ function renderPeriodView(
         <span class="tp-kpi-label">${escapeHtml(msg.statsTokenMixLabel)}</span>
         ${
           periodCacheHit !== null
-            ? `<span class="tp-cache-hit${periodCacheHit < 50 ? ' tp-cache-hit-low' : ''}">${periodCacheHit}%</span>`
+            ? `<span class="tp-cache-hit-group"><span class="tp-cache-hit${periodCacheHit < 50 ? ' tp-cache-hit-low' : ''}">${periodCacheHit}%</span>${periodCacheHit < 50 ? `<span class="tp-aaa-status-tag tp-aaa-status-cache-low" data-aaa-cache-low="1">${escapeHtml(msg.aaaStatusTags.cacheLow)}</span>` : ''}</span>`
             : ''
         }
       </div>
@@ -2030,13 +2082,22 @@ function renderQuotaWindowTile(
   const desc = windowData.resetDescription?.trim() || ''
   const primaryMeta = countdown || desc || '—'
   const metaTitle = [countdown, desc].filter(Boolean).join(' · ')
+  const aaaSeverityLabel =
+    severity === 'crit'
+      ? msg.aaaStatusTags.quotaCrit
+      : severity === 'warn'
+        ? msg.aaaStatusTags.quotaWarn
+        : msg.aaaStatusTags.quotaNormal
 
   return `
     <div class="tp-quota-gauge-tile">
       ${renderQuotaGaugeSvg(windowData.usedPercent, msg.quotaUsedLabel, alertPercent)}
       <div class="tp-quota-gauge-info">
         <div class="tp-quota-window-title">${escapeHtml(windowLabel)}</div>
-        <div class="tp-quota-gauge-pct tp-quota-val-${severity}">${pctDisplay}%</div>
+        <div class="tp-quota-gauge-pct-row">
+          <div class="tp-quota-gauge-pct tp-quota-val-${severity}">${pctDisplay}%</div>
+          <span class="tp-aaa-status-tag tp-aaa-status-quota-${severity}" data-aaa-quota-severity="${severity}">${escapeHtml(aaaSeverityLabel)}</span>
+        </div>
         <div class="tp-quota-reset-meta" title="${escapeHtml(metaTitle)}">${escapeHtml(primaryMeta)}</div>
       </div>
     </div>
@@ -2566,11 +2627,77 @@ export function renderQuotasView(
   `
 }
 
+function renderThemeSwitcherHtml(
+  theme: PanelTheme,
+  themeMenuOpen: boolean,
+  msg: UiMessages
+): string {
+  const currentOption = msg.themeOptions[theme]
+  const triggerTip = msg.themeTriggerTooltip(currentOption.label)
+  const menuHtml = themeMenuOpen
+    ? `
+      <div
+        id="tp-theme-menu"
+        class="tp-theme-menu"
+        role="menu"
+        aria-label="${escapeHtml(msg.themeMenuAriaLabel)}"
+      >
+        ${PANEL_THEMES.map((opt) => {
+          const optMsg = msg.themeOptions[opt]
+          const isSelected = opt === theme
+          return `
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked="${isSelected ? 'true' : 'false'}"
+              tabindex="${isSelected ? '0' : '-1'}"
+              class="tp-theme-option${isSelected ? ' active' : ''}"
+              data-theme-option="${opt}"
+            >
+              <span class="tp-theme-swatch tp-theme-swatch-${opt}" aria-hidden="true">
+                <span class="tp-theme-swatch-bar"></span>
+                <span class="tp-theme-swatch-dots"><i></i><i></i></span>
+              </span>
+              <span class="tp-theme-option-body">
+                <span class="tp-theme-option-title">${escapeHtml(optMsg.label)}</span>
+                <span class="tp-theme-option-desc">${escapeHtml(optMsg.description)}</span>
+              </span>
+              <span class="tp-theme-option-check" aria-hidden="true">${isSelected ? THEME_CHECK_SVG : ''}</span>
+            </button>
+          `
+        }).join('')}
+      </div>
+    `
+    : ''
+
+  return `
+    <div class="tp-theme-menu-wrap" data-theme-menu-wrap="1">
+      <button
+        type="button"
+        id="btn-theme-menu"
+        class="tp-icon-btn tp-theme-trigger${themeMenuOpen ? ' active' : ''}"
+        data-theme-trigger="1"
+        aria-haspopup="menu"
+        aria-expanded="${themeMenuOpen ? 'true' : 'false'}"
+        aria-controls="tp-theme-menu"
+        title="${escapeHtml(triggerTip)}"
+        aria-label="${escapeHtml(triggerTip)}"
+      >
+        ${THEME_TRIGGER_ICONS_SVG[theme]}
+        ${THEME_CARET_SVG}
+      </button>
+      ${menuHtml}
+    </div>
+  `
+}
+
 export function renderDashboardShellHtml(params: {
   snap: DashboardSnapshot | null
   tab: ViewTab
   scope: ScopeMode
   locale: string
+  theme?: PanelTheme
+  themeMenuOpen?: boolean
   lastPeriodTab?: 'day' | 'week' | 'month'
   statsBreakdown?: StatsBreakdownMode
   sourceFilter?: SourceFilterMode
@@ -2593,6 +2720,8 @@ export function renderDashboardShellHtml(params: {
     tab,
     scope,
     locale,
+    theme = 'orca',
+    themeMenuOpen = false,
     lastPeriodTab = 'day',
     statsBreakdown = 'agent',
     sourceFilter = 'all',
@@ -2739,7 +2868,7 @@ export function renderDashboardShellHtml(params: {
           title="${escapeHtml(msg.syncPricingTooltip)}"
           aria-label="${escapeHtml(msg.syncPricingTooltip)}"
         >
-          <i class="tp-dot" style="background:${p.source === 'online' ? '#10b981' : '#f59e0b'}"></i>
+          <i class="tp-dot" style="background:${p.source === 'online' ? 'var(--tp-status-working)' : 'var(--tp-status-waiting)'}"></i>
           <span>${escapeHtml(pSourceLabel)}${syncTime ? ` · ${escapeHtml(syncTime)}` : ''}</span>
         </button>
         <span title="${escapeHtml(msg.pricingModelsTooltip)}">${escapeHtml(msg.pricingModelsLoaded(p.modelCount))}</span>
@@ -2756,6 +2885,7 @@ export function renderDashboardShellHtml(params: {
         <h1 class="tp-title">${escapeHtml(msg.appTitle)}</h1>
       </div>
       <div class="tp-header-actions">
+        ${renderThemeSwitcherHtml(normalizePanelTheme(theme), Boolean(themeMenuOpen), msg)}
         <button
           type="button"
           id="btn-refresh"
@@ -2788,6 +2918,8 @@ export type HoverSpotlight =
   | { kind: 'session'; sessionKey: string }
 
 export type FocusAnchor =
+  | { kind: 'theme-trigger' }
+  | { kind: 'theme-option'; theme: PanelTheme }
   | { kind: 'bot-chip'; filterKind: string; botFilter: string }
   | { kind: 'runner'; sessionKey: string }
   | { kind: 'focus-term'; terminalId: string }
@@ -2834,6 +2966,14 @@ export function captureFocusAnchor(
   if (!activeElement || !root.contains(activeElement)) return null
   const el = activeElement as HTMLElement
   if (typeof el.closest !== 'function') return null
+  const themeOption = el.closest<HTMLElement>('[data-theme-option]')
+  if (themeOption && themeOption.dataset.themeOption) {
+    return { kind: 'theme-option', theme: normalizePanelTheme(themeOption.dataset.themeOption) }
+  }
+  const themeTrigger = el.closest<HTMLElement>('[data-theme-trigger]')
+  if (themeTrigger) {
+    return { kind: 'theme-trigger' }
+  }
   const chip = el.closest<HTMLElement>('[data-bot-filter-kind]')
   if (chip) {
     return {
@@ -2879,7 +3019,19 @@ export function restoreFocusAnchor(
 ): HTMLElement | null {
   if (!anchor) return null
   let match: HTMLElement | null = null
-  if (anchor.kind === 'bot-chip') {
+  if (anchor.kind === 'theme-option') {
+    for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-theme-option]'))) {
+      if (el.dataset.themeOption === anchor.theme) {
+        match = el
+        break
+      }
+    }
+    if (!match) {
+      match = root.querySelector<HTMLElement>('[data-theme-trigger]')
+    }
+  } else if (anchor.kind === 'theme-trigger') {
+    match = root.querySelector<HTMLElement>('[data-theme-trigger]')
+  } else if (anchor.kind === 'bot-chip') {
     for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-bot-filter-kind]'))) {
       if (
         (el.dataset.botFilterKind ?? '') === anchor.filterKind &&
@@ -2977,8 +3129,11 @@ export function resolveLiveEscapeAction(params: {
   selectedLiveAgentKey: string | null
   activeBotFilter: LiveBotFilter
   hoveredSpotlight: HoverSpotlight | null
-}): 'none' | 'close-detail' | 'reset-filter' | 'clear-spotlight' {
-  if (params.key !== 'Escape' || params.currentTab !== 'live') return 'none'
+  themeMenuOpen?: boolean
+}): 'none' | 'close-theme-menu' | 'close-detail' | 'reset-filter' | 'clear-spotlight' {
+  if (params.key !== 'Escape') return 'none'
+  if (params.themeMenuOpen) return 'close-theme-menu'
+  if (params.currentTab !== 'live') return 'none'
   if (params.selectedLiveAgentKey) return 'close-detail'
   if (params.activeBotFilter.kind !== 'all') return 'reset-filter'
   if (params.hoveredSpotlight !== null) return 'clear-spotlight'
@@ -2990,6 +3145,8 @@ export interface PanelRenderSignatureInput {
   tab: ViewTab
   scope: ScopeMode
   locale: string
+  theme?: PanelTheme
+  themeMenuOpen?: boolean
   lastPeriodTab: 'day' | 'week' | 'month'
   statsBreakdown: StatsBreakdownMode
   sourceFilter: SourceFilterMode
@@ -3035,6 +3192,8 @@ export function computePanelRenderSignature(input: PanelRenderSignatureInput): s
     input.tab,
     input.scope,
     input.locale,
+    input.theme ?? 'orca',
+    Boolean(input.themeMenuOpen),
     input.lastPeriodTab,
     input.statsBreakdown,
     input.sourceFilter,
@@ -3057,12 +3216,17 @@ export function computePanelRenderSignature(input: PanelRenderSignatureInput): s
 }
 
 let activeDocumentKeydownHandler: ((ev: KeyboardEvent) => void) | null = null
+let activeDocumentClickHandler: ((ev: MouseEvent) => void) | null = null
 let activeWindowBlurHandler: (() => void) | null = null
 
 export function initBrowserPanel(): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
   const appRoot = document.getElementById('app')
   if (!appRoot) return
+
+  let currentTheme: PanelTheme = readStoredPanelTheme()
+  let themeMenuOpen = false
+  applyPanelThemeToDocument(currentTheme)
 
   let currentTab: ViewTab = 'live'
   let lastPeriodTab: 'day' | 'week' | 'month' = 'day'
@@ -3147,11 +3311,15 @@ export function initBrowserPanel(): void {
   let quotasRevision = 0
 
   function prefersReducedMotion(): boolean {
+    let mediaMatches = false
     try {
-      return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      mediaMatches =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
     } catch {
-      return false
+      mediaMatches = false
     }
+    return shouldReducePanelMotion(currentTheme, mediaMatches)
   }
 
   function stopFinishAnimTimer(): void {
@@ -3529,6 +3697,18 @@ export function initBrowserPanel(): void {
     const cacheHit = computeCacheHitPercent(agent.tokens)
     if (cacheHit !== null) {
       setIoText(detailRoot, 'cache-hit', `${msg.cacheShort} ${cacheHit}%`)
+      const cacheHitEl = detailRoot.querySelector<HTMLElement>('[data-io-text="cache-hit"]')
+      if (cacheHitEl) {
+        cacheHitEl.classList.toggle('tp-cache-hit-low', cacheHit < 50)
+      }
+      const cacheLowTag = detailRoot.querySelector<HTMLElement>('[data-io-cache-low]')
+      if (cacheLowTag) {
+        if (cacheHit < 50) {
+          cacheLowTag.removeAttribute('hidden')
+        } else {
+          cacheLowTag.setAttribute('hidden', '')
+        }
+      }
     }
     const costEl = detailRoot.querySelector<HTMLElement>('[data-io-text="cost"]')
     if (costEl) {
@@ -3708,6 +3888,8 @@ export function initBrowserPanel(): void {
       tab: currentTab,
       scope: currentScope,
       locale,
+      theme: currentTheme,
+      themeMenuOpen,
       lastPeriodTab,
       statsBreakdown,
       sourceFilter: currentSourceFilter,
@@ -3737,6 +3919,8 @@ export function initBrowserPanel(): void {
       tab: currentTab,
       scope: currentScope,
       locale,
+      theme: currentTheme,
+      themeMenuOpen,
       lastPeriodTab,
       statsBreakdown,
       sourceFilter: currentSourceFilter,
@@ -3889,9 +4073,101 @@ export function initBrowserPanel(): void {
     true
   )
 
+  function focusElementSafe(el: HTMLElement | null): void {
+    if (!el || typeof el.focus !== 'function') return
+    try {
+      el.focus({ preventScroll: true })
+    } catch {
+      el.focus()
+    }
+  }
+
+  function focusThemeTrigger(): void {
+    const trigger = appRoot!.querySelector<HTMLElement>('[data-theme-trigger]')
+    focusElementSafe(trigger)
+  }
+
+  function focusThemeOption(target: 'selected' | 'first' | 'last' | PanelTheme): void {
+    const options = Array.from(appRoot!.querySelectorAll<HTMLElement>('[data-theme-option]'))
+    if (options.length === 0) return
+    let el: HTMLElement | null = null
+    if (target === 'first') {
+      el = options[0]
+    } else if (target === 'last') {
+      el = options[options.length - 1]
+    } else if (target === 'selected') {
+      el = options.find((opt) => opt.dataset.themeOption === currentTheme) ?? options[0]
+    } else {
+      el = options.find((opt) => opt.dataset.themeOption === target) ?? options[0]
+    }
+    focusElementSafe(el)
+  }
+
+  function openThemeMenu(focusTarget: 'selected' | 'first' | 'last' | 'none' = 'none'): void {
+    if (!themeMenuOpen) {
+      themeMenuOpen = true
+      renderApp()
+    }
+    if (focusTarget !== 'none') {
+      focusThemeOption(focusTarget)
+    }
+  }
+
+  function closeThemeMenu(restoreTriggerFocus = false): void {
+    if (!themeMenuOpen) return
+    themeMenuOpen = false
+    renderApp()
+    if (restoreTriggerFocus) {
+      focusThemeTrigger()
+    }
+  }
+
+  function selectPanelTheme(nextTheme: PanelTheme, restoreTriggerFocus = true): void {
+    const normalized = normalizePanelTheme(nextTheme)
+    currentTheme = normalized
+    themeMenuOpen = false
+    applyPanelThemeToDocument(currentTheme)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, currentTheme)
+    } catch {
+      // Ignore storage access errors in strict frames
+    }
+    if (currentTab === 'live' && !selectedLiveAgentKey) {
+      syncRaceFinishAnimations(snapshot, Date.now())
+    }
+    renderApp()
+    if (restoreTriggerFocus) {
+      focusThemeTrigger()
+    }
+  }
+
   appRoot.addEventListener('click', async (ev) => {
     const target = ev.target as HTMLElement | null
     if (!target) return
+
+    const themeOptionBtn = target.closest<HTMLButtonElement>('[data-theme-option]')
+    if (themeOptionBtn) {
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation()
+      selectPanelTheme(normalizePanelTheme(themeOptionBtn.dataset.themeOption), true)
+      return
+    }
+
+    const themeTriggerBtn = target.closest<HTMLButtonElement>('[data-theme-trigger]')
+    if (themeTriggerBtn) {
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation()
+      if (themeMenuOpen) {
+        closeThemeMenu(false)
+      } else {
+        const openedByKeyboard = typeof ev.detail === 'number' && ev.detail === 0
+        openThemeMenu(openedByKeyboard ? 'selected' : 'none')
+      }
+      return
+    }
+
+    if (themeMenuOpen && !target.closest('[data-theme-menu-wrap]')) {
+      themeMenuOpen = false
+      renderApp()
+    }
 
     if (target.closest('[data-live-back]')) {
       selectLiveAgent(null)
@@ -4229,8 +4505,14 @@ export function initBrowserPanel(): void {
       currentTab,
       selectedLiveAgentKey,
       activeBotFilter,
-      hoveredSpotlight
+      hoveredSpotlight,
+      themeMenuOpen
     })
+    if (action === 'close-theme-menu') {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault()
+      closeThemeMenu(true)
+      return
+    }
     if (action === 'close-detail') {
       ev.preventDefault()
       selectLiveAgent(null)
@@ -4256,8 +4538,28 @@ export function initBrowserPanel(): void {
   activeDocumentKeydownHandler = handleDocumentKeydown
   document.addEventListener('keydown', handleDocumentKeydown)
 
+  const handleDocumentClick = (ev: MouseEvent): void => {
+    if (!themeMenuOpen) return
+    const target = ev.target as HTMLElement | null
+    if (target && typeof target.closest === 'function' && target.closest('[data-theme-menu-wrap]')) {
+      return
+    }
+    closeThemeMenu(false)
+  }
+
+  if (activeDocumentClickHandler && typeof document.removeEventListener === 'function') {
+    document.removeEventListener('click', activeDocumentClickHandler)
+  }
+  activeDocumentClickHandler = handleDocumentClick
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('click', handleDocumentClick)
+  }
+
   const handleWindowBlur = (): void => {
     lastPointerPos = null
+    if (themeMenuOpen) {
+      closeThemeMenu(false)
+    }
     if (hoveredSpotlight !== null) {
       hoveredSpotlight = null
       applySpotlightDom()
@@ -4271,10 +4573,78 @@ export function initBrowserPanel(): void {
   window.addEventListener('blur', handleWindowBlur)
 
   appRoot.addEventListener('keydown', (ev) => {
+    const target = ev.target as HTMLElement | null
+    if (!target || typeof target.closest !== 'function') return
+
+    const themeTrigger = target.closest<HTMLElement>('[data-theme-trigger]')
+    if (themeTrigger) {
+      if (ev.key === 'ArrowDown') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        openThemeMenu('selected')
+        return
+      }
+      if (ev.key === 'ArrowUp') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        openThemeMenu('last')
+        return
+      }
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        if (themeMenuOpen) {
+          closeThemeMenu(true)
+        } else {
+          openThemeMenu('selected')
+        }
+        return
+      }
+    }
+
+    const themeOption = target.closest<HTMLElement>('[data-theme-option]')
+    if (themeOption) {
+      const options = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-theme-option]'))
+      const curIdx = options.findIndex(
+        (opt) => opt === themeOption || opt.dataset.themeOption === themeOption.dataset.themeOption
+      )
+      if (ev.key === 'ArrowDown') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        if (options.length > 0) {
+          const nextIdx = curIdx >= 0 ? (curIdx + 1) % options.length : 0
+          focusElementSafe(options[nextIdx])
+        }
+        return
+      }
+      if (ev.key === 'ArrowUp') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        if (options.length > 0) {
+          const nextIdx = curIdx >= 0 ? (curIdx - 1 + options.length) % options.length : options.length - 1
+          focusElementSafe(options[nextIdx])
+        }
+        return
+      }
+      if (ev.key === 'Home') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        if (options.length > 0) focusElementSafe(options[0])
+        return
+      }
+      if (ev.key === 'End') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        if (options.length > 0) focusElementSafe(options[options.length - 1])
+        return
+      }
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        selectPanelTheme(normalizePanelTheme(themeOption.dataset.themeOption), true)
+        return
+      }
+      if (ev.key === 'Tab') {
+        closeThemeMenu(false)
+        return
+      }
+    }
+
     if (ev.key === 'Enter' || ev.key === ' ') {
-      const target = ev.target as HTMLElement | null
-      if (target?.closest('button, [data-focus-terminal-id]')) return
-      const liveCard = target?.closest<HTMLElement>('[data-live-agent-key], [data-race-agent-key]')
+      if (target.closest('button, [data-focus-terminal-id]')) return
+      const liveCard = target.closest<HTMLElement>('[data-live-agent-key], [data-race-agent-key]')
       if (liveCard && currentTab === 'live') {
         ev.preventDefault()
         const key = (liveCard.dataset.liveAgentKey ?? liveCard.dataset.raceAgentKey ?? '').trim()
@@ -4313,6 +4683,12 @@ export function initBrowserPanel(): void {
     if (activeDocumentKeydownHandler === handleDocumentKeydown) {
       document.removeEventListener('keydown', handleDocumentKeydown)
       activeDocumentKeydownHandler = null
+    }
+    if (activeDocumentClickHandler === handleDocumentClick) {
+      if (typeof document.removeEventListener === 'function') {
+        document.removeEventListener('click', handleDocumentClick)
+      }
+      activeDocumentClickHandler = null
     }
     if (activeWindowBlurHandler === handleWindowBlur) {
       if (typeof window.removeEventListener === 'function') {

@@ -62,10 +62,10 @@ export const MASCOT_ACCESSORIES: readonly MascotAccessory[] = [
 export const BOT_TONE_COUNT = 6
 
 const AGENT_LIVERY_ACCENTS: Record<AgentKind, string> = {
-  claude: '#fb923c',
-  codex: '#34d399',
-  antigravity: '#c084fc',
-  gemini: '#38bdf8'
+  claude: 'var(--tp-claude)',
+  codex: 'var(--tp-codex)',
+  antigravity: 'var(--tp-antigravity)',
+  gemini: 'var(--tp-gemini)'
 }
 
 const HELMET_ACCENT_BY_ACCESSORY: Record<MascotAccessory, string> = {
@@ -270,7 +270,7 @@ export function renderF1CarSvg(
   const helmetColor = HELMET_ACCENT_BY_ACCESSORY[mascot.accessory] ?? '#e6e9f0'
   const decal = options?.small ? '' : renderLiveryDecalSvg(mascot.species, light, dark)
 
-  return `<svg class="${escapeRaceHtml(className)} tp-f1-car-svg" viewBox="0 0 40 20" fill="none" aria-hidden="true"><rect x="2" y="2.4" width="3.8" height="15.2" rx="1.1" fill="${wingAccent}"/><rect x="7.2" y="1" width="6.4" height="3.8" rx="1.2" fill="#1e2430" stroke="#475569" stroke-width="0.75"/><rect x="7.2" y="15.2" width="6.4" height="3.8" rx="1.2" fill="#1e2430" stroke="#475569" stroke-width="0.75"/><path d="M5.2 7 L14 4.5 L27 6.8 L37 9 L37 11 L27 13.2 L14 15.5 L5.2 13 Z" fill="${main}"/>${decal}<ellipse cx="19" cy="10" rx="4.2" ry="2.2" fill="#0d0f14"/><circle cx="19.6" cy="10" r="1.45" fill="${helmetColor}"/><rect x="25.4" y="1.4" width="5.8" height="3.4" rx="1.1" fill="#1e2430" stroke="#475569" stroke-width="0.75"/><rect x="25.4" y="15.2" width="5.8" height="3.4" rx="1.1" fill="#1e2430" stroke="#475569" stroke-width="0.75"/><path d="M35 2.8 L38.6 4.2 L38.6 15.8 L35 17.2 L35.8 10 Z" fill="${wingAccent}"/></svg>`
+  return `<svg class="${escapeRaceHtml(className)} tp-f1-car-svg" viewBox="0 0 40 20" fill="none" aria-hidden="true"><rect x="2" y="2.4" width="3.8" height="15.2" rx="1.1" fill="${wingAccent}"/><rect x="7.2" y="1" width="6.4" height="3.8" rx="1.2" fill="#1e2430" stroke="var(--tp-car-tire-stroke, #475569)" stroke-width="0.75"/><rect x="7.2" y="15.2" width="6.4" height="3.8" rx="1.2" fill="#1e2430" stroke="var(--tp-car-tire-stroke, #475569)" stroke-width="0.75"/><path d="M5.2 7 L14 4.5 L27 6.8 L37 9 L37 11 L27 13.2 L14 15.5 L5.2 13 Z" fill="${main}"/>${decal}<ellipse cx="19" cy="10" rx="4.2" ry="2.2" fill="#0d0f14"/><circle cx="19.6" cy="10" r="1.45" fill="${helmetColor}"/><rect x="25.4" y="1.4" width="5.8" height="3.4" rx="1.1" fill="#1e2430" stroke="var(--tp-car-tire-stroke, #475569)" stroke-width="0.75"/><rect x="25.4" y="15.2" width="5.8" height="3.4" rx="1.1" fill="#1e2430" stroke="var(--tp-car-tire-stroke, #475569)" stroke-width="0.75"/><path d="M35 2.8 L38.6 4.2 L38.6 15.8 L35 17.2 L35.8 10 Z" fill="${wingAccent}"/></svg>`
 }
 
 export function renderMascotSvg(
@@ -877,7 +877,7 @@ export function renderSessionRaceTrackHtml(
         visibleSubs.length > 0
           ? `<span class="tp-race-ducklings" aria-hidden="true">${
               overflowCount > 0
-                ? `<span class="tp-race-more" style="background:${leadMascot.palette.dark}">+${overflowCount}</span>`
+                ? `<span class="tp-race-more" style="--tp-race-more-bg:${leadMascot.palette.dark}">+${overflowCount}</span>`
                 : ''
             }${visibleSubs
               .map((child) => {
