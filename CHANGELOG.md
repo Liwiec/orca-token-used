@@ -2,6 +2,22 @@
 
 All notable changes to Token Pulse are documented in this file.
 
+## [0.3.3] - 2026-12-21
+
+### Changed
+
+- **Live Race dynamic multi-lane redesign (`Scheme A`) with sticky zero-collision `[1]`–`[8]` badges**: Replaced fixed-height multi-row lane sharing and `hash % N` car coloring with a 1-car-per-horizontal-lane track (`46px`–`152px`, Low-Vision 3A `52px`–`184px`; vertically scrollable at `7+` lanes with `scrollTop` preserved across 1-second snapshot refreshes) backed by a sticky slot pool (`reconcileRaceSlots` in `src/panel/race.ts`). Active sessions keep stable numbers and WCAG-verified colors across 1s TPS re-ranks (`1`–`8` 100% zero collision; `9+` overflow uses hollow thick-border inverted badges and double diagonal chassis stripes), hold their original slot and lane throughout the 5.2s/1.4s checkered finish animation (recycling immediately on the expiry frame), and match 1:1 with the top Leader readout and bottom Session list Line 1 badges (with hollow `↳ N·a` wingman badges and neutral `✓` chips for completed rows) (#49).
+- **Orthogonal visual channels & dark/Terminal/3A F1 wheel and wing contrast upgrade**: Removed floating `THINK` bubbles (`tp-race-emote`), purple radar halos (`tp-race-think-ring`), rainbow car bot pins (`tp-race-bot-pin`), multi-color F1 wing accents, and duplicate Line 2 mini-cars/agent dots. Replaced them with compact inline car state indicators (`working` clean `[N]`, `thinking` `22%–28%` band + `[N •••]` / 3A `THK`, `waiting` `8%–16%` band + dashed outline `[N ⏸]` / 3A `WAIT`, `blocked` `12%–18%` band + high-alert outline `[N ▲]` / 3A `BLK`, and right-edge-safe flipped `✓ DONE` on finish), neutral-marked Orcabot filter chips, clean Line 2 provider logos, `>= 70%` automatic badge flipping, and theme-aware high-contrast F1 tire fills, silver/mint/pure-white rim strokes, tread highlights, suspension axles, and wing outlines so cars remain crisp on `#111620`, `#0d141b`, and `#08080a` dark tracks (#49).
+- **Bidirectional hover/focus spotlight with external tooltip portal & full `:focus-visible` restoration**: Mounted `tp-race-tip-portal` outside `.tp-race-stage` so hovering or focusing either a top track car or a bottom Session/subagent row spotlights both (`scale(1.12)` / `scale(1.14)`, `3px` car-colored rail tint, or non-opacity dashed dimming + `2px` outline in Low-Vision 3A) and pops an unclipped summary card without hijacking scroll. Preserved direct click-to-open Live I/O detail and `stopPropagation` terminal focus buttons, and replaced all `outline: none` rules in `src/panel/styles.css` with `>= 2px` high-contrast `:focus-visible` outlines (`#fde047` in 3A) (#49).
+
+### Added
+
+- **6-locale Live Race i18n & test coverage**: Added `raceCarNumberLabel` and `raceAaaStateShort` across `zh-TW`, `zh-CN`, `en`, `ja`, `ko`, and `cs` (`src/panel/i18n.ts`), plus `src/live-race-redesign.test.ts` covering sticky slot retention/recycling, `9+` overflow, dynamic lane heights, state zones, flip boundaries, 4-theme hardware tokens, tooltip portal interaction, and scrollable track `scrollTop` preservation (#49).
+
+### Notes
+
+- **Rollback note**: No manifest capabilities (still 6), settings, or worker storage schemas changed in `v0.3.3`; rolling back is a clean `git revert`.
+
 ## [0.3.2] - 2026-12-21
 
 ### Fixed
