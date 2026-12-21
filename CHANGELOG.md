@@ -2,6 +2,23 @@
 
 All notable changes to Token Pulse are documented in this file.
 
+## [0.3.4] - 2026-12-21
+
+### Changed
+
+- **Scheme A cross-plugin semantic color alignment & full WCAG 2.2 AA/AAA contrast across all 4 themes**: Unified Working / Live primary accent (`#38bdf8` Dark 8.95:1 AAA / `#0369a1` Light 5.67:1 AA / `#5ce1ff` Terminal 12.60:1 AAA / `#7dd3fc` 3A 12.60:1 AAA), Waiting / Thinking (`#a78bfa` / `#7e22ce` / `#c4b5fd` / `#d8b4fe`), Quota Warn (`#fb923c` / `#b45309` / `#ffb86c` / `#fde047`), Quota OK (`#34d399` / `#047857` / `#39ff88` / `#6ee7b7`), Blocked / Quota Crit (`#fb7185` / `#be123c` / `#ff8da1` / `#fda4af`), and Done (`#7c8ba1` / `#475569` / `#8eb89f` / `#cbd5e1`) to match Bot Fleet's Orca action semantics (#51). Switched `.tp-rate-thinking` and thinking rows off dark `#a855f7` to `--tp-status-waiting`, removed text-container `opacity` dimming (`0.62`/`0.85`/`0.78`) in favor of explicit semantic tokens, upgraded 3A `--tp-car-2` to `#fda4af` (`9.37:1` AAA on `#18181b` hover), unified the 3A focus ring to `2.5px #fde047` + `1px #000` inner isolation, moved `.tp-race-finish-flash` glow to `--tp-race-finish-glow`, and added thin scrollbars for `.tp-race-stage-scrollable` (#51).
+- **WCAG 2.2 AA `2.5.8` `>=24×24px` interactive hit targets**: Expanded `.tp-focus-term-btn`, `.tp-scope-btn`, `.tp-bot-chip`, `.tp-io-back-btn`, `.tp-quota-refresh-btn`, and `.tp-footer-sync-btn` to `>=24×24 CSS px` outside Low-Vision 3A without bloating compact vertical layout (#51).
+- **CJK typography, Sessions/Stats cleanup, and 6-locale i18n hygiene**: Added locale-specific CJK sans and monospace font fallbacks (`zh-TW`/`zh-HK`/`zh-Hant`, `zh-CN`/`zh-Hans`, `ja`, `ko`, inherited by Terminal mode), applied `letter-spacing: 0`, `line-height: 1.5` on multi-line titles, and `line-break: strict` for CJK locales, lifted label/metadata font-size floor to `10.5–11px`, fixed `${countdown} 後重置` spacing, localized `Loading…` (`loadingLabel`) and `aria-label="Back"` (`backAriaLabel`), removed all unused dead i18n keys, deduplicated Sessions Hero (removing duplicate right-side count and redundant default sort subtitle), and padded the Stats worktree subtitle with `.tp-stats-worktree-sub` (`4px 14px`) (#51).
+- **Accessible card structure, keyboard navigation, non-color quota marks, and Live I/O reduced motion**: Dismantled nested interactive buttons in Live rows by replacing `role="button"` card containers with a sibling stretched `<button class="tp-live-card-trigger">` and sibling `.tp-focus-term-btn` (preserving `getSelection()` drag-select protection), switched Stats period/scope/breakdown controls to `role="group"` + `aria-pressed`, added roving `tabindex` + `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation on `.tp-nav`, added `role="alert"` on quota errors and a deferred `#tp-live-status` `aria-live="polite"` status region, restored `:focus-visible` outlines on `.tp-collapse-summary`/`.tp-io-back-btn`/`.tp-quota-refresh-btn`/`.tp-footer-sync-btn`, added non-color `⚠` / `!` marks on `warn`/`crit` quotas across all themes, marked decorative quota arc SVGs `aria-hidden="true"` without hidden `<text>`, and skipped 60fps rAF waveform interpolation in favor of 1s discrete polling under `prefers-reduced-motion` and Low-Vision 3A (#51).
+
+### Added
+
+- **`storage:own` panel theme persistence with legacy migration & WCAG/a11y test suite**: Added worker `theme.set` (`tp.theme.v1`) backed by the existing `storage:own` capability (zero new manifest permissions) with automatic backward-compatible migration from `localStorage['tp.theme']`, plus `src/uiux-top5-scheme-a.test.ts` validating Scheme A contrast ratios, `>=24×24px` targets, CJK/i18n parity, non-nested buttons, keyboard nav, delayed `aria-live` announcements, and reduced-motion Live I/O behavior (#51).
+
+### Notes
+
+- **Rollback note**: No manifest capabilities (still 6) or settings changed in `v0.3.4`; rolling back is a clean `git revert`.
+
 ## [0.3.3] - 2026-12-21
 
 ### Changed
