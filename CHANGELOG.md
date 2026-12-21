@@ -2,6 +2,17 @@
 
 All notable changes to Token Pulse are documented in this file.
 
+## [0.3.2] - 2026-12-21
+
+### Fixed
+
+- **Codex multi-rollout session usage merging across Stats and Quotas**: Replaced single-winner session deduplication with a shared side-effect-free `mergeSessionTranscriptStates` helper used by both `src/aggregator.ts` (`enrichSessions`) and `src/quotas.ts` (`computeLocalRollingUsage`) so Codex sessions spanning multiple rollout files merge non-overlapping turns consistently without double-counting duplicate copies, overlapping prefixes, or cross-file replayed heartbeats. Handles cumulative counter resets via deterministic usage-fingerprint disambiguation, preserves `I-5` compacted single-winner safety while keeping strictly non-overlapping distinct Codex rollout segments (including persisting `createdAtMs` for compacted Codex entries in `historicalSessions.v7` with conservative fallback for legacy caches), and updates `extractCodexUuidFromFilename` to parse `.jsonl.zst` and `rollout-<ts>-<sessionId>_<rolloutId>` filenames (#46).
+- **Bounded streaming `.jsonl.zst` cold Codex rollout support**: Added zero-dependency Zstandard decompression in `src/scanner.ts` via native `node:zlib` (`createZstdDecompress` / `zstdDecompressSync`) with runtime feature detection and graceful single-warning fallback on older runtimes. Supports single-frame and concatenated multi-frame `.jsonl.zst` rollouts, enforces both 16 MiB per-line and 256 MiB per-file decompressed limits with safe stream teardown and cancel/disable race guards, prefers same-directory `.jsonl` siblings without redundant decompression, explicitly skips `.jsonl.zst` during `pollHotFiles` for sub-millisecond live polling, and reuses `historicalSessions.v7` `isUnchangedState` caching so cold archives are not re-decompressed across scans (#47).
+
+### Notes
+
+- **Rollback note**: No manifest capabilities (still 6), settings, UI panels, or external dependencies changed in `v0.3.2`; rolling back is a clean `git revert`.
+
 ## [0.3.1] - 2026-12-15
 
 ### Added

@@ -7,11 +7,11 @@ import {
   type JournalIndex
 } from './journal'
 import { isUncPath, resolveBotEntryForPath } from './orca-cli'
-import type {
-  ParsedTurnUsage,
-  SessionProvenanceSignals,
-  SessionTranscriptState,
-  SpawnedSubagentMeta
+import {
+  mergeSessionTranscriptStates,
+  type ParsedTurnUsage,
+  type SessionTranscriptState,
+  type SpawnedSubagentMeta
 } from './parsers'
 import { type PricingEngine, providerLabelForAgent } from './pricing'
 import {
@@ -733,34 +733,8 @@ function finalizeProvenanceSummary(
   }
 }
 
-function mergeProvenanceSignals(
-  primary: SessionProvenanceSignals | undefined,
-  secondary: SessionProvenanceSignals | undefined
-): SessionProvenanceSignals | undefined {
-  if (!primary && !secondary) return undefined
-  const merged: SessionProvenanceSignals = {}
-  const orig = primary?.originator || secondary?.originator
-  if (orig) merged.originator = orig
-  const src = primary?.source || secondary?.source
-  if (src) merged.source = src
-  const ep = primary?.entrypoint || secondary?.entrypoint
-  if (ep) merged.entrypoint = ep
-  const ps = primary?.promptSource || secondary?.promptSource
-  if (ps) merged.promptSource = ps
-  const to = primary?.turnOrigin || secondary?.turnOrigin
-  if (to) merged.turnOrigin = to
-  if (primary?.orcaMarker || secondary?.orcaMarker) merged.orcaMarker = true
-  const primaryDir = primary?.sourceDirKind && primary.sourceDirKind !== 'unknown' ? primary.sourceDirKind : undefined
-  const secondaryDir = secondary?.sourceDirKind && secondary.sourceDirKind !== 'unknown' ? secondary.sourceDirKind : undefined
-  const dirKind = primaryDir ?? secondaryDir ?? primary?.sourceDirKind ?? secondary?.sourceDirKind
-  if (dirKind) merged.sourceDirKind = dirKind
-  return Object.keys(merged).length > 0 ? merged : undefined
-}
-
 interface EnrichedSession {
   state: SessionTranscriptState
-  mergedOrcaObserved?: boolean
-  mergedProvenanceSignals?: SessionProvenanceSignals
   isSubagent: boolean
   title: string
   projectName: string | null
@@ -1076,60 +1050,13 @@ function enrichSessions(
   const homeNorm = normalizeFsPath(effectiveHome)
   const spawnedSubagentIndex = indexSpawnedSubagents(parentContextSessions)
 
-  // Deduplicate by `${agent}:${sessionId}` so archived or multi-home copies never double-count.
-  // Compare total tokens first (then lastSizeBytes / turnsByKey.size / updatedAtMs) so compacted
-  // >7d archives (which have 1 summary turn per day) are never beaten by smaller partial copies.
-  const sessionTokenTotal = (st: SessionTranscriptState): number => {
-    let total = 0
-    for (const t of st.turnsByKey.values()) total += t.total
-    return total
-  }
-  const dedupedStates = new Map<
-    string,
-    {
-      state: SessionTranscriptState
-      totalTokens: number
-      mergedOrcaObserved: boolean
-      mergedSignals: SessionProvenanceSignals | undefined
-    }
-  >()
-  for (const st of sessions) {
-    if (st.isInternalHelper) continue
-    const key = `${st.agent}:${st.sessionId}`
-    const totalTokens = sessionTokenTotal(st)
-    const prev = dedupedStates.get(key)
-    const stWins =
-      !prev ||
-      totalTokens > prev.totalTokens ||
-      (totalTokens === prev.totalTokens &&
-        (st.lastSizeBytes > prev.state.lastSizeBytes ||
-          (st.lastSizeBytes === prev.state.lastSizeBytes &&
-            (st.turnsByKey.size > prev.state.turnsByKey.size ||
-              (st.turnsByKey.size === prev.state.turnsByKey.size && st.updatedAtMs > prev.state.updatedAtMs)))))
-
-    if (!prev) {
-      dedupedStates.set(key, {
-        state: st,
-        totalTokens,
-        mergedOrcaObserved: Boolean(st.orcaObserved),
-        mergedSignals: st.provenanceSignals ? { ...st.provenanceSignals } : undefined
-      })
-    } else if (stWins) {
-      dedupedStates.set(key, {
-        state: st,
-        totalTokens,
-        mergedOrcaObserved: Boolean(st.orcaObserved || prev.mergedOrcaObserved),
-        mergedSignals: mergeProvenanceSignals(st.provenanceSignals, prev.mergedSignals)
-      })
-    } else {
-      prev.mergedOrcaObserved = Boolean(prev.mergedOrcaObserved || st.orcaObserved)
-      prev.mergedSignals = mergeProvenanceSignals(prev.mergedSignals, st.provenanceSignals)
-    }
-  }
+  // Deduplicate/merge by `${agent}:${sessionId}` using the shared pure helper so Stats and Quotas
+  // report identical totals for multi-rollout Codex sessions without double-counting copies.
+  const dedupedStates = mergeSessionTranscriptStates(sessions)
 
   const out: EnrichedSession[] = []
 
-  for (const { state: st, mergedOrcaObserved, mergedSignals } of dedupedStates.values()) {
+  for (const st of dedupedStates) {
     const jMeta = sessionMetadata(journal, st)
     const liveAgent = liveBySessionKey.get(`${st.agent}:${st.sessionId}`)
     const workspacePath = liveAgent?.workspacePath || jMeta?.workspacePath || st.cwd || null
@@ -1181,8 +1108,6 @@ function enrichSessions(
 
     out.push({
       state: st,
-      mergedOrcaObserved,
-      mergedProvenanceSignals: mergedSignals,
       isSubagent,
       title,
       projectName,
@@ -1236,18 +1161,9 @@ function enrichSessions(
     visiting.delete(sKey)
 
     const liveAgent = liveBySessionKey.get(sKey)
-    const stateOverlay: SessionTranscriptState =
-      s.mergedOrcaObserved !== Boolean(s.state.orcaObserved) ||
-      s.mergedProvenanceSignals !== s.state.provenanceSignals
-        ? {
-            ...s.state,
-            orcaObserved: s.mergedOrcaObserved,
-            provenanceSignals: s.mergedProvenanceSignals
-          }
-        : s.state
 
     const resolved = resolveSessionProvenance({
-      state: stateOverlay,
+      state: s.state,
       workspacePath: s.workspacePath,
       botName: s.botName,
       liveAgent,

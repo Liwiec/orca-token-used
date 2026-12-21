@@ -155,6 +155,396 @@ export function createEmptySessionState(
   }
 }
 
+export function mergeProvenanceSignals(
+  primary: SessionProvenanceSignals | undefined,
+  secondary: SessionProvenanceSignals | undefined
+): SessionProvenanceSignals | undefined {
+  if (!primary && !secondary) return undefined
+  const merged: SessionProvenanceSignals = {}
+  const orig = primary?.originator || secondary?.originator
+  if (orig) merged.originator = orig
+  const src = primary?.source || secondary?.source
+  if (src) merged.source = src
+  const ep = primary?.entrypoint || secondary?.entrypoint
+  if (ep) merged.entrypoint = ep
+  const ps = primary?.promptSource || secondary?.promptSource
+  if (ps) merged.promptSource = ps
+  const to = primary?.turnOrigin || secondary?.turnOrigin
+  if (to) merged.turnOrigin = to
+  if (primary?.orcaMarker || secondary?.orcaMarker) merged.orcaMarker = true
+  const primaryDir = primary?.sourceDirKind && primary.sourceDirKind !== 'unknown' ? primary.sourceDirKind : undefined
+  const secondaryDir = secondary?.sourceDirKind && secondary.sourceDirKind !== 'unknown' ? secondary.sourceDirKind : undefined
+  const dirKind = primaryDir ?? secondaryDir ?? primary?.sourceDirKind ?? secondary?.sourceDirKind
+  if (dirKind) merged.sourceDirKind = dirKind
+  return Object.keys(merged).length > 0 ? merged : undefined
+}
+
+function sessionTokenTotal(st: SessionTranscriptState): number {
+  let total = 0
+  for (const t of st.turnsByKey.values()) total += t.total
+  return total
+}
+
+function pickPrimarySessionState(states: readonly SessionTranscriptState[]): SessionTranscriptState {
+  let best = states[0]
+  let bestTokens = sessionTokenTotal(best)
+  for (let i = 1; i < states.length; i++) {
+    const st = states[i]
+    const totalTokens = sessionTokenTotal(st)
+    const stWins =
+      totalTokens > bestTokens ||
+      (totalTokens === bestTokens &&
+        (st.lastSizeBytes > best.lastSizeBytes ||
+          (st.lastSizeBytes === best.lastSizeBytes &&
+            (st.turnsByKey.size > best.turnsByKey.size ||
+              (st.turnsByKey.size === best.turnsByKey.size && st.updatedAtMs > best.updatedAtMs)))))
+    if (stWins) {
+      best = st
+      bestTokens = totalTokens
+    }
+  }
+  return best
+}
+
+function foldMergedProvenance(
+  primary: SessionTranscriptState,
+  states: readonly SessionTranscriptState[]
+): { orcaObserved: boolean | undefined; provenanceSignals: SessionProvenanceSignals | undefined } {
+  let mergedOrcaObserved = Boolean(primary.orcaObserved)
+  let mergedSignals: SessionProvenanceSignals | undefined = primary.provenanceSignals
+    ? { ...primary.provenanceSignals }
+    : undefined
+  for (const st of states) {
+    if (st === primary) continue
+    if (st.orcaObserved) mergedOrcaObserved = true
+    mergedSignals = mergeProvenanceSignals(mergedSignals, st.provenanceSignals)
+  }
+  return {
+    orcaObserved: mergedOrcaObserved ? true : primary.orcaObserved,
+    provenanceSignals: mergedSignals
+  }
+}
+
+function buildSingleWinnerMergedState(states: readonly SessionTranscriptState[]): SessionTranscriptState {
+  const primary = pickPrimarySessionState(states)
+  const { orcaObserved, provenanceSignals } = foldMergedProvenance(primary, states)
+  return {
+    ...primary,
+    orcaObserved,
+    provenanceSignals
+  }
+}
+
+function turnUsageFingerprint(t: ParsedTurnUsage): string {
+  return `${t.input}:${t.output}:${t.reasoning}:${t.cacheRead}:${t.cacheWrite}:${t.total}`
+}
+
+function shouldPreferTurnCopy(existing: ParsedTurnUsage, candidate: ParsedTurnUsage): boolean {
+  if (existing.timestampMs <= 0 && candidate.timestampMs > 0) return true
+  if (candidate.timestampMs > 0 && candidate.timestampMs < existing.timestampMs) return true
+  if (candidate.timestampMs === existing.timestampMs) {
+    if (existing.durationSec === null && candidate.durationSec !== null) return true
+    if (existing.model === null && candidate.model !== null) return true
+  }
+  return false
+}
+
+function extractCodexRolloutSegmentId(filePath: string): string | null {
+  const rawBase = path.basename(filePath.replace(/\\/g, '/'))
+  const stem = rawBase.replace(/\.jsonl(?:\.zst)?$/i, '')
+  return /^rollout-.+/i.test(stem) ? stem.toLowerCase() : null
+}
+
+function getStateTimeInterval(st: SessionTranscriptState): { minMs: number; maxMs: number } | null {
+  let minMs = Number.POSITIVE_INFINITY
+  let maxMs = 0
+  if (st.createdAtMs > 0) {
+    if (st.createdAtMs < minMs) minMs = st.createdAtMs
+    if (st.createdAtMs > maxMs) maxMs = st.createdAtMs
+  }
+  if (st.updatedAtMs > 0) {
+    if (st.updatedAtMs < minMs) minMs = st.updatedAtMs
+    if (st.updatedAtMs > maxMs) maxMs = st.updatedAtMs
+  }
+  for (const t of st.turnsByKey.values()) {
+    if (t.timestampMs > 0) {
+      if (t.timestampMs < minMs) minMs = t.timestampMs
+      if (t.timestampMs > maxMs) maxMs = t.timestampMs
+    }
+  }
+  if (!Number.isFinite(minMs) || maxMs <= 0) return null
+  return { minMs, maxMs }
+}
+
+function combineMergedSessionMetadata(
+  primary: SessionTranscriptState,
+  states: readonly SessionTranscriptState[],
+  mergedTurns: Map<string, ParsedTurnUsage>,
+  isCompacted: boolean
+): SessionTranscriptState {
+  const { orcaObserved, provenanceSignals } = foldMergedProvenance(primary, states)
+
+  let createdAtMs = primary.createdAtMs > 0 ? primary.createdAtMs : Number.POSITIVE_INFINITY
+  let updatedAtMs = primary.updatedAtMs
+  let lastMtimeMs = primary.lastMtimeMs
+  let latestModel = primary.latestModel
+  let latestModelUpdatedAt = primary.latestModel ? primary.updatedAtMs : -1
+  let lastEventState = primary.lastEventState
+  let lastEventStateUpdatedAt = primary.lastEventState ? primary.updatedAtMs : -1
+
+  let cwd = primary.cwd
+  let cwdIsHeuristic = Boolean(primary.cwdIsHeuristic)
+  let cwdUpdatedAt = primary.cwd && !primary.cwdIsHeuristic ? primary.updatedAtMs : -1
+  let cliCustomTitle = primary.cliCustomTitle
+  let cliCustomTitleUpdatedAt = primary.cliCustomTitle ? primary.updatedAtMs : -1
+  let titleHint = primary.titleHint
+  const primaryHasTitleHint = Boolean(primary.titleHint)
+  let titleHintCreatedAt = primary.titleHint ? (primary.createdAtMs || primary.updatedAtMs) : Number.POSITIVE_INFINITY
+
+  const reasoningSet = new Set<string>(primary.reasoningLevels)
+  let isSubagent = primary.isSubagent
+  let parentSessionId = primary.parentSessionId
+  let subagentName = primary.subagentName
+  let subagentRole = primary.subagentRole
+
+  for (const st of states) {
+    if (st.createdAtMs > 0 && st.createdAtMs < createdAtMs) createdAtMs = st.createdAtMs
+    if (st.updatedAtMs > updatedAtMs) updatedAtMs = st.updatedAtMs
+    if (st.lastMtimeMs > lastMtimeMs) lastMtimeMs = st.lastMtimeMs
+
+    if (st.latestModel && st.updatedAtMs > latestModelUpdatedAt) {
+      latestModel = st.latestModel
+      latestModelUpdatedAt = st.updatedAtMs
+    }
+    if (st.lastEventState && st.updatedAtMs > lastEventStateUpdatedAt) {
+      lastEventState = st.lastEventState
+      lastEventStateUpdatedAt = st.updatedAtMs
+    }
+    if (st.cwd) {
+      if (!st.cwdIsHeuristic && (cwdIsHeuristic || !cwd || st.updatedAtMs > cwdUpdatedAt)) {
+        cwd = st.cwd
+        cwdIsHeuristic = false
+        cwdUpdatedAt = st.updatedAtMs
+      } else if (!cwd) {
+        cwd = st.cwd
+        cwdIsHeuristic = Boolean(st.cwdIsHeuristic)
+      }
+    }
+    if (st.cliCustomTitle && (!cliCustomTitle || st.updatedAtMs > cliCustomTitleUpdatedAt)) {
+      cliCustomTitle = st.cliCustomTitle
+      cliCustomTitleUpdatedAt = st.updatedAtMs
+    }
+    if (!primaryHasTitleHint && st.titleHint) {
+      const ts = st.createdAtMs || st.updatedAtMs
+      if (ts < titleHintCreatedAt) {
+        titleHint = st.titleHint
+        titleHintCreatedAt = ts
+      }
+    }
+    for (const level of st.reasoningLevels) reasoningSet.add(level)
+    if (st.isSubagent) isSubagent = true
+    if (!parentSessionId && st.parentSessionId) parentSessionId = st.parentSessionId
+    if (!subagentName && st.subagentName) subagentName = st.subagentName
+    if (!subagentRole && st.subagentRole) subagentRole = st.subagentRole
+  }
+
+  return {
+    ...primary,
+    cwd,
+    cwdIsHeuristic,
+    cliCustomTitle,
+    titleHint,
+    isCompacted,
+    isSubagent,
+    parentSessionId,
+    subagentName,
+    subagentRole,
+    reasoningLevels: Array.from(reasoningSet),
+    latestModel,
+    createdAtMs: Number.isFinite(createdAtMs) ? createdAtMs : 0,
+    updatedAtMs,
+    lastMtimeMs,
+    lastEventState,
+    turnsByKey: mergedTurns,
+    orcaObserved,
+    provenanceSignals
+  }
+}
+
+function mergeRawCodexStates(states: readonly SessionTranscriptState[]): SessionTranscriptState {
+  const primary = pickPrimarySessionState(states)
+  const ordered = [...states].sort((a, b) => {
+    const aStart = a.createdAtMs || a.updatedAtMs
+    const bStart = b.createdAtMs || b.updatedAtMs
+    return aStart - bStart || a.updatedAtMs - b.updatedAtMs || a.filePath.localeCompare(b.filePath)
+  })
+
+  const mergedTurns = new Map<string, ParsedTurnUsage>()
+  const seenByBaseKey = new Map<string, Map<string, string>>()
+
+  for (const st of ordered) {
+    for (const [baseKey, turn] of st.turnsByKey) {
+      const fp = turnUsageFingerprint(turn)
+      let fpMap = seenByBaseKey.get(baseKey)
+      if (!fpMap) {
+        fpMap = new Map([[fp, baseKey]])
+        seenByBaseKey.set(baseKey, fpMap)
+        mergedTurns.set(baseKey, { ...turn })
+        continue
+      }
+      const existingKey = fpMap.get(fp)
+      if (existingKey !== undefined) {
+        const existingTurn = mergedTurns.get(existingKey)!
+        if (shouldPreferTurnCopy(existingTurn, turn)) {
+          mergedTurns.set(
+            existingKey,
+            existingKey === turn.turnKey ? { ...turn } : { ...turn, turnKey: existingKey }
+          )
+        }
+        continue
+      }
+      // Same cumulative key with different usage fingerprint (e.g. cross-rollout counter reset):
+      // attach a deterministic secondary key so both turns are preserved without overwriting.
+      const disambiguatedKey = `${baseKey}#${fp}`
+      fpMap.set(fp, disambiguatedKey)
+      mergedTurns.set(disambiguatedKey, { ...turn, turnKey: disambiguatedKey })
+    }
+  }
+
+  return combineMergedSessionMetadata(primary, states, mergedTurns, false)
+}
+
+function localDayKey(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+function hasMultiTurnCompactedBucket(st: SessionTranscriptState): boolean {
+  for (const t of st.turnsByKey.values()) {
+    if ((t.turnCount ?? 1) > 1) return true
+  }
+  return false
+}
+
+function mergeCompactedCodexStates(states: readonly SessionTranscriptState[]): SessionTranscriptState {
+  const bySegment = new Map<string, SessionTranscriptState[]>()
+  for (const st of states) {
+    const segId = extractCodexRolloutSegmentId(st.filePath)
+    if (!segId) return buildSingleWinnerMergedState(states)
+    const bucket = bySegment.get(segId)
+    if (bucket) bucket.push(st)
+    else bySegment.set(segId, [st])
+  }
+
+  const reps: Array<{ segId: string; state: SessionTranscriptState; interval: { minMs: number; maxMs: number } }> = []
+  for (const [segId, bucket] of bySegment) {
+    const rep =
+      bucket.length === 1
+        ? bucket[0]
+        : bucket.every((s) => !s.isCompacted)
+          ? mergeRawCodexStates(bucket)
+          : buildSingleWinnerMergedState(bucket)
+    if (bySegment.size === 1) return rep
+    const interval = getStateTimeInterval(rep)
+    if (!interval) return buildSingleWinnerMergedState(states)
+    reps.push({ segId, state: rep, interval })
+  }
+
+  // Compatibility guard for legacy historical caches that omitted `createdAtMs` and hydrated a
+  // single-point interval `[updatedAtMs, updatedAtMs]`: if any compacted segment collapses to a
+  // single point and holds >1 aggregated turns or shares a local calendar day with another segment,
+  // conservatively fall back to single-winner so overlapping prefixes never double-count.
+  for (let i = 0; i < reps.length; i++) {
+    const rep = reps[i]
+    if (!rep.state.isCompacted || rep.interval.minMs !== rep.interval.maxMs) continue
+    if (hasMultiTurnCompactedBucket(rep.state)) {
+      return buildSingleWinnerMergedState(states)
+    }
+    const repDay = localDayKey(rep.interval.minMs)
+    for (let j = 0; j < reps.length; j++) {
+      if (i === j) continue
+      const other = reps[j]
+      if (
+        localDayKey(other.interval.minMs) === repDay ||
+        localDayKey(other.interval.maxMs) === repDay
+      ) {
+        return buildSingleWinnerMergedState(states)
+      }
+    }
+  }
+
+  reps.sort(
+    (a, b) =>
+      a.interval.minMs - b.interval.minMs ||
+      a.interval.maxMs - b.interval.maxMs ||
+      a.segId.localeCompare(b.segId)
+  )
+
+  for (let i = 1; i < reps.length; i++) {
+    if (reps[i - 1].interval.maxMs >= reps[i].interval.minMs) {
+      return buildSingleWinnerMergedState(states)
+    }
+  }
+
+  const mergedTurns = new Map<string, ParsedTurnUsage>()
+  for (let segIdx = 0; segIdx < reps.length; segIdx++) {
+    for (const [rawKey, turn] of reps[segIdx].state.turnsByKey) {
+      let key = rawKey
+      if (mergedTurns.has(key)) {
+        key = `${rawKey}#seg${segIdx}`
+        let suffix = 1
+        while (mergedTurns.has(key)) {
+          key = `${rawKey}#seg${segIdx}_${suffix++}`
+        }
+      }
+      mergedTurns.set(key, key === turn.turnKey ? { ...turn } : { ...turn, turnKey: key })
+    }
+  }
+
+  const repStates = reps.map((r) => r.state)
+  return combineMergedSessionMetadata(
+    pickPrimarySessionState(repStates),
+    repStates,
+    mergedTurns,
+    repStates.some((s) => Boolean(s.isCompacted))
+  )
+}
+
+/**
+ * Purely deduplicates and merges `SessionTranscriptState` entries sharing `${agent}:${sessionId}`.
+ * Never mutates input states. Shared by both Dashboard Stats (`aggregator.ts`) and Quotas (`quotas.ts`).
+ */
+export function mergeSessionTranscriptStates(
+  sessions: readonly SessionTranscriptState[]
+): SessionTranscriptState[] {
+  const grouped = new Map<string, SessionTranscriptState[]>()
+  for (const st of sessions) {
+    if (st.isInternalHelper) continue
+    const key = `${st.agent}:${st.sessionId}`
+    const bucket = grouped.get(key)
+    if (bucket) bucket.push(st)
+    else grouped.set(key, [st])
+  }
+
+  const out: SessionTranscriptState[] = []
+  for (const group of grouped.values()) {
+    if (group.length === 1) {
+      out.push(group[0])
+      continue
+    }
+    if (group[0].agent !== 'codex') {
+      out.push(buildSingleWinnerMergedState(group))
+      continue
+    }
+    if (group.some((st) => Boolean(st.isCompacted))) {
+      out.push(mergeCompactedCodexStates(group))
+    } else {
+      out.push(mergeRawCodexStates(group))
+    }
+  }
+  return out
+}
+
 const STREAM_WINDOW_BYTES = 2 * 1024 * 1024 // 2 MiB read window
 const MAX_SINGLE_LINE_BYTES = 16 * 1024 * 1024 // Skip pathological >16 MiB base64 lines without OOM
 

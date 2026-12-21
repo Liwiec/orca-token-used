@@ -20,7 +20,7 @@ The plugin uses Orca's `trusted-worker` profile. Orca will show the requested ac
 - Chart-first day, week, and month **Stats** summaries with a 50/50 **Token Mix** / **Source Mix** split band and horizontal ranked **Agent**, **Model**, **Project**, and progressive-disclosure **Orcabot** breakdowns (with dynamic headings).
 - Honest 3-state usage source provenance attribution (`Orca`, `External` with concrete client labels such as `Codex App`, `AGY IDE`, `VS Code`, and `External CLI`, and `CLI` for shared-folder historical terminal sessions) with an instant **Stats** source filter (`All` / `Orca` / `External & CLI`), 3-color breakdown bars and tooltips on mixed rows (keeping 100% Orca views quiet), and subtle source badges on non-Orca **Live** and **Sessions** rows — using zero additional permissions or capabilities.
 - Inline **Cache hit rate** (`Cache XX%`, highlighted below 50%) across Live rows, Live I/O detail, Sessions history, and Stats summaries.
-- Claude Code, Codex, Gemini CLI, and Antigravity transcript parsing with provider logos and reasoning effort metadata.
+- Claude Code, Codex (including multi-rollout session merging and cold-archived `.jsonl.zst` rollouts), Gemini CLI, and Antigravity transcript parsing with provider logos and reasoning effort metadata.
 - Antigravity background task tracking: Live rows keep sessions `working` while background tasks run and display a compact command strip with live elapsed time, with the full task list in the I/O detail view.
 - Nested subagent rows under parent sessions with parent status elevation while child subagents are active, unified status groups, and cost-focused **Sessions** history with **All** / **Worktree** scope toggle, **Newest** (`TODAY` / `EARLIER` time groups) / **Cost** sorting, non-truncating relative timestamps, and **Orcabot** attribution.
 - Orca agent and terminal titles from the host API, with decoupled Live row interactions: clicking a row opens its I/O detail view, while a dedicated `↗` button focuses the linked terminal.
@@ -67,7 +67,7 @@ The worker reads agent-owned transcripts and model settings in read-only mode.
 Depending on which agents are installed, the paths include:
 
 - Claude Code: `~/.claude/projects/**/*.jsonl` and `~/.claude/settings.json`.
-- Codex: `~/.codex/sessions/**/*.jsonl` and `~/.codex/config.toml`.
+- Codex: `~/.codex/sessions/**/*.jsonl` (plus cold-archived `.jsonl.zst` rollouts) and `~/.codex/config.toml`.
 - Gemini CLI: `~/.gemini/tmp/**/chats/session-*.json` and `~/.gemini/settings.json`.
 - Antigravity: `~/.gemini/antigravity*/brain/**`, `~/.gemini/antigravity-cli/sessions/*/brain/**`, `<Orca data>/agy-sessions/*/brain/**`, `<Orca data>/antigravity-chat/**`, and `<Orca data>/antigravity-accounts/*/**`.
 - Orca-managed Codex homes under `<Orca data>/codex-runtime-home/` and

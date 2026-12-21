@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs, { type Dirent, type Stats } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import {
   defaultOrcaAppDataDirs,
   inferAgentFromTerminalTitle,
@@ -24,11 +25,20 @@ import {
 } from './parsers'
 import type { AgentKind, OrcaLiveAgentInfo } from './protocol'
 
+export interface ScannerZstdOptions {
+  createZstdDecompress?: typeof zlib.createZstdDecompress | null
+  zstdDecompressSync?: typeof zlib.zstdDecompressSync | null
+  maxDecompressedBytes?: number
+  maxCompressedBytes?: number
+}
+
 export interface ScannerOptions {
   homeDir?: string
   orcaAppDirs?: string[]
   /** Lookback horizon in days; defaults to 65 days (covers Month + previous-month comparison) */
   lookbackDays?: number
+  /** Optional Zstd decompression overrides (for runtime fallback / cap testing) */
+  zstdSupport?: ScannerZstdOptions
 }
 
 export interface DiscoveredFile {
@@ -57,6 +67,10 @@ const FULL_TITLE_ARCHIVE_COUNT = 120
 const DEFAULT_YIELD_BUDGET_MS = 20
 const DEFAULT_MAX_BYTES_PER_SLICE = 4 * 1024 * 1024
 const DEFAULT_PROGRESS_INTERVAL_MS = 1500
+const MAX_ZSTD_SINGLE_LINE_BYTES = 16 * 1024 * 1024 // Match MAX_SINGLE_LINE_BYTES (16 MiB)
+const DEFAULT_MAX_ZSTD_DECOMPRESSED_BYTES = 256 * 1024 * 1024 // 256 MiB decompressed cap per cold rollout
+const DEFAULT_MAX_ZSTD_COMPRESSED_BYTES = 64 * 1024 * 1024 // 64 MiB compressed cap for sync scan fallback
+const ZSTD_READ_HIGH_WATER_MARK = 64 * 1024
 
 export interface CachedTurnSummary {
   k: string
@@ -519,6 +533,15 @@ function buildCachedFileSummary(
     if (st.cliCustomTitle) summary.cliCustomTitle = st.cliCustomTitle
     if (st.createdAtMs !== st.updatedAtMs) summary.createdAtMs = st.createdAtMs
     if (st.reasoningLevels.length > 0) summary.reasoningLevels = st.reasoningLevels
+  } else if (
+    st.agent === 'codex' &&
+    (!keepFullDetail || st.isCompacted) &&
+    st.createdAtMs > 0 &&
+    st.createdAtMs !== st.updatedAtMs
+  ) {
+    // Always preserve createdAtMs for compacted Codex segments so hydrated multi-rollout
+    // interval overlap checks never collapse to a single-point `[updatedAtMs, updatedAtMs]`.
+    summary.createdAtMs = st.createdAtMs
   }
   if (st.isSubagent) summary.isSubagent = true
   if (st.parentSessionId) summary.parentSessionId = st.parentSessionId
@@ -892,10 +915,93 @@ function ingestJsonlTranscript(
   }
 }
 
-function extractCodexUuidFromFilename(filePath: string): string {
-  const base = path.basename(filePath, '.jsonl')
-  const uuidMatch = base.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+export function extractCodexUuidFromFilename(filePath: string): string {
+  const rawBase = path.basename(filePath.replace(/\\/g, '/'))
+  const base = rawBase.replace(/\.jsonl(?:\.zst)?$/i, '')
+  const uuidMatch = base.match(
+    /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_[^/\\]+)?$/i
+  )
   return uuidMatch ? uuidMatch[1] : base
+}
+
+function isZstJsonlPath(filePath: string): boolean {
+  return filePath.toLowerCase().endsWith('.jsonl.zst')
+}
+
+function isCodexTranscriptFileName(name: string): boolean {
+  const lower = name.toLowerCase()
+  return lower.endsWith('.jsonl') || lower.endsWith('.jsonl.zst')
+}
+
+function stripZstExtension(filePath: string): string {
+  return filePath.replace(/\.zst$/i, '')
+}
+
+function normalizePlainSiblingKey(filePath: string): string {
+  return process.platform === 'win32' ? filePath.toLowerCase() : filePath
+}
+
+function createBoundedLineSplitter(maxSingleLineBytes: number) {
+  let carryChunks: Buffer[] = []
+  let carryBytes = 0
+  let droppingOversizedLine = false
+
+  const push = (chunk: Buffer): string[] => {
+    const lines: string[] = []
+    let sliceStart = 0
+    for (let i = 0; i < chunk.length; i++) {
+      if (chunk[i] === 0x0a) {
+        if (!droppingOversizedLine) {
+          const tail = chunk.subarray(sliceStart, i)
+          if (carryBytes + tail.length <= maxSingleLineBytes) {
+            const fullLine =
+              carryChunks.length === 0
+                ? tail.toString('utf8')
+                : Buffer.concat([...carryChunks, tail], carryBytes + tail.length).toString('utf8')
+            const trimmed = fullLine.trim()
+            if (trimmed) lines.push(trimmed)
+          }
+        }
+        carryChunks = []
+        carryBytes = 0
+        droppingOversizedLine = false
+        sliceStart = i + 1
+      }
+    }
+    if (sliceStart < chunk.length) {
+      const rem = chunk.subarray(sliceStart)
+      if (!droppingOversizedLine) {
+        if (carryBytes + rem.length > maxSingleLineBytes) {
+          carryChunks = []
+          carryBytes = 0
+          droppingOversizedLine = true
+        } else {
+          carryChunks.push(Buffer.from(rem))
+          carryBytes += rem.length
+        }
+      }
+    }
+    return lines
+  }
+
+  const flush = (): string | null => {
+    if (droppingOversizedLine || carryBytes === 0) {
+      carryChunks = []
+      carryBytes = 0
+      droppingOversizedLine = false
+      return null
+    }
+    const fullLine =
+      carryChunks.length === 1
+        ? carryChunks[0].toString('utf8')
+        : Buffer.concat(carryChunks, carryBytes).toString('utf8')
+    carryChunks = []
+    carryBytes = 0
+    const trimmed = fullLine.trim()
+    return trimmed || null
+  }
+
+  return { push, flush }
 }
 
 function registerPathHashes(map: Map<string, string>, projPath: string): void {
@@ -968,6 +1074,11 @@ export class TranscriptScanner {
   private readonly homeDir: string
   private readonly orcaAppDirs: string[]
   private readonly lookbackDays: number
+  private readonly zstdCreateDecompress: typeof zlib.createZstdDecompress | null
+  private readonly zstdDecompressSyncFn: typeof zlib.zstdDecompressSync | null
+  private readonly maxZstdDecompressedBytes: number
+  private readonly maxZstdCompressedBytes: number
+  private warnedMissingZstd = false
 
   private statesByFile = new Map<string, SessionTranscriptState>()
   private subagentMetaByFile = new Map<string, SubagentMetaStamp | null>()
@@ -993,6 +1104,243 @@ export class TranscriptScanner {
     this.homeDir = options.homeDir ?? (process.env.TOKEN_PULSE_HOME_DIR || os.homedir())
     this.orcaAppDirs = options.orcaAppDirs ?? defaultOrcaAppDataDirs(this.homeDir)
     this.lookbackDays = options.lookbackDays ?? 65
+    const zOpt = options.zstdSupport
+    this.zstdCreateDecompress =
+      zOpt && 'createZstdDecompress' in zOpt
+        ? (zOpt.createZstdDecompress ?? null)
+        : typeof zlib.createZstdDecompress === 'function'
+          ? zlib.createZstdDecompress
+          : null
+    this.zstdDecompressSyncFn =
+      zOpt && 'zstdDecompressSync' in zOpt
+        ? (zOpt.zstdDecompressSync ?? null)
+        : typeof zlib.zstdDecompressSync === 'function'
+          ? zlib.zstdDecompressSync
+          : null
+    this.maxZstdDecompressedBytes =
+      typeof zOpt?.maxDecompressedBytes === 'number' &&
+      Number.isFinite(zOpt.maxDecompressedBytes) &&
+      zOpt.maxDecompressedBytes > 0
+        ? Math.floor(zOpt.maxDecompressedBytes)
+        : DEFAULT_MAX_ZSTD_DECOMPRESSED_BYTES
+    this.maxZstdCompressedBytes =
+      typeof zOpt?.maxCompressedBytes === 'number' &&
+      Number.isFinite(zOpt.maxCompressedBytes) &&
+      zOpt.maxCompressedBytes > 0
+        ? Math.floor(zOpt.maxCompressedBytes)
+        : DEFAULT_MAX_ZSTD_COMPRESSED_BYTES
+  }
+
+  private warnMissingZstdOnce(): void {
+    if (this.warnedMissingZstd) return
+    this.warnedMissingZstd = true
+    console.warn(
+      '[token-pulse] Node runtime lacks native Zstd decompression (node:zlib); skipping .jsonl.zst Codex transcripts.'
+    )
+  }
+
+  private recordBrokenZstSkip(
+    filePath: string,
+    mtimeMs: number,
+    sizeBytes: number,
+    todayStartMs?: number
+  ): void {
+    const hadState = this.statesByFile.delete(filePath)
+    this.incompleteFiles.delete(filePath)
+    const prev = this.skippedFiles.get(filePath)
+    const sameMarker =
+      prev !== undefined &&
+      Math.abs(prev.mtimeMs - mtimeMs) < 1 &&
+      prev.sizeBytes === sizeBytes &&
+      prev.agent === 'codex' &&
+      !prev.isInternalHelper
+    if (!sameMarker) {
+      this.skippedFiles.set(filePath, {
+        mtimeMs,
+        sizeBytes,
+        agent: 'codex',
+        isInternalHelper: false
+      })
+    }
+    if (todayStartMs !== undefined && mtimeMs < todayStartMs && (!sameMarker || hadState)) {
+      this.dirtyHistoricalCache = true
+    }
+  }
+
+  private finalizeCodexZstState(
+    disc: DiscoveredFile,
+    state: SessionTranscriptState,
+    liveStat: Stats,
+    prevOrcaObserved: boolean
+  ): { state: SessionTranscriptState; chunkMtimeMs: number; changed: boolean } {
+    state.offsetBytes = liveStat.size
+    state.lastSizeBytes = liveStat.size
+    state.lastMtimeMs = liveStat.mtimeMs
+    disc.sizeBytes = liveStat.size
+    disc.mtimeMs = liveStat.mtimeMs
+    if (state.updatedAtMs === 0) state.updatedAtMs = liveStat.mtimeMs
+    if (state.createdAtMs === 0) state.createdAtMs = liveStat.mtimeMs
+    const provenanceContext = this.getProvenanceContext()
+    const dirKind = inferSourceDirKind(
+      'codex',
+      state.filePath,
+      provenanceContext.homeDir,
+      provenanceContext.orcaAppDirs
+    )
+    if (!state.provenanceSignals) {
+      state.provenanceSignals = { sourceDirKind: dirKind }
+    } else if (!state.provenanceSignals.sourceDirKind) {
+      state.provenanceSignals.sourceDirKind = dirKind
+    }
+    if (prevOrcaObserved || provenanceContext.observedOrcaKeys.has(`codex:${state.sessionId}`)) {
+      state.orcaObserved = true
+    }
+    this.statesByFile.set(disc.filePath, state)
+    return { state, chunkMtimeMs: liveStat.mtimeMs, changed: true }
+  }
+
+  private ingestCodexZstSync(
+    disc: DiscoveredFile,
+    existing: SessionTranscriptState | undefined,
+    todayStartMs: number
+  ): { state: SessionTranscriptState; chunkMtimeMs: number; changed: boolean } | null {
+    const decompressSync = this.zstdDecompressSyncFn
+    if (typeof decompressSync !== 'function') {
+      this.warnMissingZstdOnce()
+      return null
+    }
+    const liveStat = safeStat(disc.filePath)
+    if (!liveStat || !liveStat.isFile() || liveStat.size <= 0) return null
+    if (liveStat.size > this.maxZstdCompressedBytes) {
+      this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+      return null
+    }
+
+    let decompressed: Buffer
+    try {
+      const compressed = fs.readFileSync(disc.filePath)
+      if (compressed.length > this.maxZstdCompressedBytes) {
+        this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+        return null
+      }
+      decompressed = decompressSync(compressed, { maxOutputLength: this.maxZstdDecompressedBytes })
+      if (decompressed.length > this.maxZstdDecompressedBytes) {
+        this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+        return null
+      }
+    } catch {
+      const stillThere = safeStat(disc.filePath)
+      if (
+        stillThere &&
+        stillThere.size === liveStat.size &&
+        Math.abs(stillThere.mtimeMs - liveStat.mtimeMs) < 1
+      ) {
+        this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+      }
+      return null
+    }
+
+    const prevOrcaObserved = Boolean(existing?.orcaObserved)
+    const state = createEmptySessionState(disc.sessionIdHint, 'codex', disc.filePath)
+    const splitter = createBoundedLineSplitter(MAX_ZSTD_SINGLE_LINE_BYTES)
+    const lines = splitter.push(decompressed)
+    const tail = splitter.flush()
+    if (tail) lines.push(tail)
+    if (lines.length > 0) {
+      applyCodexLines(state, lines)
+    }
+    return this.finalizeCodexZstState(disc, state, liveStat, prevOrcaObserved)
+  }
+
+  private async ingestCodexZstAsync(
+    disc: DiscoveredFile,
+    existing: SessionTranscriptState | undefined,
+    yieldState: { lastYieldMs: number; budgetMs: number; shouldStop?: () => boolean },
+    todayStartMs: number
+  ): Promise<{ state: SessionTranscriptState; chunkMtimeMs: number; changed: boolean } | null> {
+    const createDecompress = this.zstdCreateDecompress
+    if (typeof createDecompress !== 'function') {
+      this.warnMissingZstdOnce()
+      return null
+    }
+    const liveStat = safeStat(disc.filePath)
+    if (!liveStat || !liveStat.isFile() || liveStat.size <= 0) return null
+
+    const prevOrcaObserved = Boolean(existing?.orcaObserved)
+    const state = createEmptySessionState(disc.sessionIdHint, 'codex', disc.filePath)
+    const splitter = createBoundedLineSplitter(MAX_ZSTD_SINGLE_LINE_BYTES)
+
+    let rs: ReturnType<typeof fs.createReadStream> | null = null
+    let zs: ReturnType<typeof zlib.createZstdDecompress> | null = null
+    let totalDecompressedBytes = 0
+    let exceeded = false
+    let stopped = false
+    let readFailed = false
+
+    try {
+      rs = fs.createReadStream(disc.filePath, { highWaterMark: ZSTD_READ_HIGH_WATER_MARK })
+      zs = createDecompress()
+      const zStream = zs
+      rs.on('error', (err: Error) => {
+        readFailed = true
+        if (!zStream.destroyed) zStream.destroy(err)
+      })
+      rs.pipe(zStream)
+
+      for await (const rawChunk of zStream) {
+        if (yieldState.shouldStop?.()) {
+          stopped = true
+          break
+        }
+        const chunk = rawChunk as Buffer
+        totalDecompressedBytes += chunk.length
+        if (totalDecompressedBytes > this.maxZstdDecompressedBytes) {
+          exceeded = true
+          break
+        }
+        const lines = splitter.push(chunk)
+        if (lines.length > 0) {
+          applyCodexLines(state, lines)
+        }
+        if (performance.now() - yieldState.lastYieldMs >= yieldState.budgetMs) {
+          await yieldToEventLoop()
+          yieldState.lastYieldMs = performance.now()
+          if (yieldState.shouldStop?.()) {
+            stopped = true
+            break
+          }
+        }
+      }
+    } catch {
+      if (stopped || yieldState.shouldStop?.()) return null
+      if (!readFailed && zs !== null) {
+        this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+      }
+      return null
+    } finally {
+      if (rs && zs) rs.unpipe(zs)
+      if (zs) {
+        zs.on('error', () => {})
+        if (!zs.destroyed) zs.destroy()
+      }
+      if (rs) {
+        rs.on('error', () => {})
+        if (!rs.destroyed) rs.destroy()
+      }
+    }
+
+    if (stopped || readFailed || yieldState.shouldStop?.()) return null
+    if (exceeded) {
+      this.recordBrokenZstSkip(disc.filePath, liveStat.mtimeMs, liveStat.size, todayStartMs)
+      return null
+    }
+
+    const tail = splitter.flush()
+    if (tail) {
+      applyCodexLines(state, [tail])
+    }
+
+    return this.finalizeCodexZstState(disc, state, liveStat, prevOrcaObserved)
   }
 
   getHomeDir(): string {
@@ -1802,6 +2150,7 @@ export class TranscriptScanner {
 
     for (const disc of this.cachedDiscovered) {
       if (this.disabledAgents.has(disc.agent)) continue
+      if (isZstJsonlPath(disc.filePath)) continue
       const existing = this.statesByFile.get(disc.filePath)
       const isTarget =
         Boolean(targetSessionKey) &&
@@ -1905,6 +2254,21 @@ export class TranscriptScanner {
 
       if (disc.agent === 'gemini' && disc.filePath.endsWith('.json')) {
         this.ingestGeminiJsonFile(disc, todayStartMs)
+        continue
+      }
+
+      if (disc.agent === 'codex' && isZstJsonlPath(disc.filePath)) {
+        const ingested = this.ingestCodexZstSync(disc, existing, todayStartMs)
+        if (ingested) {
+          this.recordArchivedOutcome(
+            disc.filePath,
+            ingested.state,
+            ingested.chunkMtimeMs,
+            todayStartMs,
+            false,
+            ingested.changed
+          )
+        }
         continue
       }
 
@@ -2046,6 +2410,20 @@ export class TranscriptScanner {
         if (disc.agent === 'gemini' && disc.filePath.endsWith('.json')) {
           this.ingestGeminiJsonFile(disc, todayStartMs)
           newlyIngestedSinceProgress++
+        } else if (disc.agent === 'codex' && isZstJsonlPath(disc.filePath)) {
+          const ingested = await this.ingestCodexZstAsync(disc, existing, yieldState, todayStartMs)
+          if (isStopped()) return this.getSessions()
+          if (ingested) {
+            this.recordArchivedOutcome(
+              disc.filePath,
+              ingested.state,
+              ingested.chunkMtimeMs,
+              todayStartMs,
+              false,
+              ingested.changed
+            )
+            if (ingested.changed) newlyIngestedSinceProgress++
+          }
         } else {
           while (true) {
             if (isStopped()) return this.getSessions()
@@ -2170,6 +2548,47 @@ export class TranscriptScanner {
     }
   }
 
+  private pushDiscoveredCodexFiles(
+    codexFound: ReadonlyArray<{ filePath: string; mtimeMs: number; sizeBytes: number; stat: Stats }>,
+    dirRealpathCache: Map<string, string | null>,
+    zstdAvailable: boolean,
+    pushUnique: (
+      agent: AgentKind,
+      filePath: string,
+      sessionIdHint: string,
+      mtimeMs: number,
+      sizeBytes: number,
+      stat: Stats
+    ) => void
+  ): void {
+    const plainCodexKeys = new Set<string>()
+    for (const f of codexFound) {
+      if (!isZstJsonlPath(f.filePath)) {
+        const canonical = resolveCanonicalPathCached(f.filePath, dirRealpathCache)
+        plainCodexKeys.add(normalizePlainSiblingKey(canonical))
+      }
+    }
+    for (const f of codexFound) {
+      const canonical = resolveCanonicalPathCached(f.filePath, dirRealpathCache)
+      if (isZstJsonlPath(canonical)) {
+        const siblingPlain = stripZstExtension(canonical)
+        if (plainCodexKeys.has(normalizePlainSiblingKey(siblingPlain))) continue
+        if (!zstdAvailable) {
+          this.warnMissingZstdOnce()
+          continue
+        }
+      }
+      pushUnique(
+        'codex',
+        f.filePath,
+        extractCodexUuidFromFilename(f.filePath),
+        f.mtimeMs,
+        f.sizeBytes,
+        f.stat
+      )
+    }
+  }
+
   private discoverAllFiles(cutoffMs: number): DiscoveredFile[] {
     const discovered: DiscoveredFile[] = []
     const seenInodes = new Set<string>()
@@ -2215,27 +2634,23 @@ export class TranscriptScanner {
     }
 
     // 2. Codex (`~/.codex/sessions`, Orca `codex-runtime-home/home/sessions`, `codex-accounts/*/sessions`, custom CODEX_HOME)
+    const codexFound: Array<{ filePath: string; mtimeMs: number; sizeBytes: number; stat: Stats }> = []
     for (const sdir of roots.codexSessionDirs) {
-      const found: Array<{ filePath: string; mtimeMs: number; sizeBytes: number; stat: Stats }> = []
       walkMatchingFiles(
         sdir,
         5,
-        (_fp, ent) => ent.name.endsWith('.jsonl'),
+        (_fp, ent) => isCodexTranscriptFileName(ent.name),
         skipCommon,
         cutoffMs,
-        found
+        codexFound
       )
-      for (const f of found) {
-        pushUnique(
-          'codex',
-          f.filePath,
-          extractCodexUuidFromFilename(f.filePath),
-          f.mtimeMs,
-          f.sizeBytes,
-          f.stat
-        )
-      }
     }
+    this.pushDiscoveredCodexFiles(
+      codexFound,
+      dirRealpathCache,
+      typeof this.zstdDecompressSyncFn === 'function',
+      pushUnique
+    )
 
     // 3. Antigravity (`<orca>/antigravity-chat/**/brain/<id>/.system_generated/logs/transcript.jsonl` + `~/.gemini/antigravity*/brain`)
     for (const bdir of roots.agBrainDirs) {
@@ -2334,29 +2749,25 @@ export class TranscriptScanner {
     }
 
     // 2. Codex
+    const codexFound: Array<{ filePath: string; mtimeMs: number; sizeBytes: number; stat: Stats }> = []
     for (const sdir of roots.codexSessionDirs) {
-      const found: Array<{ filePath: string; mtimeMs: number; sizeBytes: number; stat: Stats }> = []
       const ok = await walkMatchingFilesAsync(
         sdir,
         5,
-        (_fp, ent) => ent.name.endsWith('.jsonl'),
+        (_fp, ent) => isCodexTranscriptFileName(ent.name),
         skipCommon,
         cutoffMs,
-        found,
+        codexFound,
         yieldState
       )
       if (!ok) return null
-      for (const f of found) {
-        pushUnique(
-          'codex',
-          f.filePath,
-          extractCodexUuidFromFilename(f.filePath),
-          f.mtimeMs,
-          f.sizeBytes,
-          f.stat
-        )
-      }
     }
+    this.pushDiscoveredCodexFiles(
+      codexFound,
+      dirRealpathCache,
+      typeof this.zstdCreateDecompress === 'function',
+      pushUnique
+    )
 
     // 3. Antigravity
     for (const bdir of roots.agBrainDirs) {

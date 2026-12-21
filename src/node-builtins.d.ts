@@ -27,17 +27,28 @@ declare module 'node:fs' {
     readonly ino: number
     readonly size: number
     readonly mtimeMs: number
+    isFile(): boolean
   }
   export interface Dirent {
     readonly name: string
     isDirectory(): boolean
     isFile(): boolean
   }
+  export interface ReadStream {
+    readonly destroyed: boolean
+    pipe<T>(destination: T): T
+    unpipe(destination?: unknown): this
+    on(event: string, listener: (...args: any[]) => void): this
+    once(event: string, listener: (...args: any[]) => void): this
+    destroy(error?: Error): this
+  }
   export function existsSync(path: string): boolean
   export function statSync(path: string): Stats
   export function readdirSync(path: string, options: { withFileTypes: true }): Dirent[]
   export function readFileSync(path: string, encoding: 'utf8'): string
-  export function writeFileSync(path: string, content: string, encoding?: 'utf8'): void
+  export function readFileSync(path: string): NodeBuffer
+  export function writeFileSync(path: string, content: string | Uint8Array, encoding?: 'utf8'): void
+  export function createReadStream(path: string, options?: { highWaterMark?: number }): ReadStream
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void
   export function mkdtempSync(prefix: string): string
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
@@ -61,6 +72,7 @@ declare module 'node:fs' {
     readdirSync: typeof readdirSync
     readFileSync: typeof readFileSync
     writeFileSync: typeof writeFileSync
+    createReadStream: typeof createReadStream
     mkdirSync: typeof mkdirSync
     mkdtempSync: typeof mkdtempSync
     rmSync: typeof rmSync
@@ -171,4 +183,26 @@ declare module 'node:assert/strict' {
 
 declare module 'node:url' {
   export function fileURLToPath(url: string | URL): string
+}
+
+declare module 'node:zlib' {
+  export interface ZstdOptions {
+    maxOutputLength?: number
+  }
+  export interface ZstdDecompress extends AsyncIterable<NodeBuffer> {
+    readonly destroyed: boolean
+    on(event: string, listener: (...args: any[]) => void): this
+    once(event: string, listener: (...args: any[]) => void): this
+    destroy(error?: Error): this
+  }
+  export function createZstdDecompress(options?: ZstdOptions): ZstdDecompress
+  export function zstdDecompressSync(buffer: Uint8Array, options?: ZstdOptions): NodeBuffer
+  export function zstdCompressSync(buffer: Uint8Array | string, options?: ZstdOptions): NodeBuffer
+
+  const zlibDefault: {
+    createZstdDecompress: typeof createZstdDecompress
+    zstdDecompressSync: typeof zstdDecompressSync
+    zstdCompressSync: typeof zstdCompressSync
+  }
+  export default zlibDefault
 }

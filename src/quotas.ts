@@ -1,5 +1,5 @@
 import { runOrcaJson } from './orca-cli'
-import type { SessionTranscriptState } from './parsers'
+import { mergeSessionTranscriptStates, type SessionTranscriptState } from './parsers'
 import type { PricingEngine } from './pricing'
 import {
   applyCostAvailabilityFlags,
@@ -700,33 +700,13 @@ export function computeLocalRollingUsage(
     })
   }
 
-  // Match aggregator deduplication so archived/multi-home copies never double-count.
-  const sessionTokenTotal = (st: SessionTranscriptState): number => {
-    let total = 0
-    for (const t of st.turnsByKey.values()) total += t.total
-    return total
-  }
-  const deduped = new Map<string, { state: SessionTranscriptState; totalTokens: number }>()
-  for (const st of sessions) {
-    if (st.isInternalHelper) continue
-    if (st.agent !== 'codex' && st.agent !== 'antigravity' && st.agent !== 'claude') continue
-    const key = `${st.agent}:${st.sessionId}`
-    const totalTokens = sessionTokenTotal(st)
-    const prev = deduped.get(key)
-    if (
-      !prev ||
-      totalTokens > prev.totalTokens ||
-      (totalTokens === prev.totalTokens &&
-        (st.lastSizeBytes > prev.state.lastSizeBytes ||
-          (st.lastSizeBytes === prev.state.lastSizeBytes &&
-            (st.turnsByKey.size > prev.state.turnsByKey.size ||
-              (st.turnsByKey.size === prev.state.turnsByKey.size && st.updatedAtMs > prev.state.updatedAtMs)))))
-    ) {
-      deduped.set(key, { state: st, totalTokens })
-    }
-  }
+  // Share session deduplication/merging with aggregator so Stats and Quotas stay consistent.
+  const quotaSessions = sessions.filter(
+    (st) => !st.isInternalHelper && (st.agent === 'codex' || st.agent === 'antigravity' || st.agent === 'claude')
+  )
+  const deduped = mergeSessionTranscriptStates(quotaSessions)
 
-  for (const { state: st } of deduped.values()) {
+  for (const st of deduped) {
     const provider = st.agent as QuotaProviderKind
     const target = out[provider]
     const providerDailyMap = dailyBucketMaps.get(provider)!
