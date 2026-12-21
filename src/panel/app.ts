@@ -28,6 +28,7 @@ import {
   type LocalDailyBucket,
   type LocalQuotaUsageWindow,
   mergeCostAvailabilityState,
+  type PanelTheme,
   type PeriodSummary,
   type ProvenanceBucket,
   type ProvenanceClient,
@@ -65,7 +66,7 @@ import {
 } from './i18n'
 import { PROVIDER_LOGO_DATA } from './provider-logos'
 
-export type PanelTheme = 'orca' | 'terminal' | 'aaa'
+export type { PanelTheme }
 export const PANEL_THEMES: readonly PanelTheme[] = ['orca', 'terminal', 'aaa']
 export const THEME_STORAGE_KEY = 'tp.theme'
 
@@ -1020,7 +1021,7 @@ export function renderLiveAgentDetailHtml(
   return `
     <div class="tp-io-monitor" data-detail-session-key="${escapeHtml(agent.sessionKey)}">
       <div class="tp-io-topbar">
-        <button type="button" class="tp-io-back-btn" data-live-back="1" aria-label="Back">← ${escapeHtml(msg.navShort.live)}</button>
+        <button type="button" class="tp-io-back-btn" data-live-back="1" aria-label="${escapeHtml(msg.backAriaLabel)}">← ${escapeHtml(msg.navShort.live)}</button>
         <div class="tp-io-topbar-right">
           <span class="tp-io-focus-slot" data-io-focus-slot data-io-terminal-id="${escapeHtml(agent.terminalId ?? '')}">${renderFocusTerminalBtnHtml(agent.terminalId, msg, 'tp-io-focus-btn')}</span>
           <span class="tp-live-1s-pill">
@@ -1322,7 +1323,7 @@ function renderLiveView(
         ? `;--tp-slot-color:var(--tp-car-${slotColorIndex(activeSlot)});--tp-slot-fg:var(--tp-car-${slotColorIndex(activeSlot)}-fg)`
         : ''
     const railColor = isThinking
-      ? 'var(--tp-antigravity)'
+      ? 'var(--tp-status-waiting)'
       : a.state === 'working'
         ? 'var(--tp-status-working)'
         : a.state === 'waiting'
@@ -1331,7 +1332,7 @@ function renderLiveView(
             ? 'var(--tp-status-blocked)'
             : 'var(--tp-status-done)'
     const rateColor = isThinking
-      ? 'var(--tp-antigravity)'
+      ? 'var(--tp-status-waiting)'
       : a.state === 'working'
         ? 'var(--tp-status-working)'
         : 'var(--tp-muted)'
@@ -1379,20 +1380,27 @@ function renderLiveView(
       reasoningBadgeHtml(a.reasoningLevels, msg)
     ].filter(Boolean)
 
+    const cardAriaLabel = `${activeSlot !== null ? `${msg.raceCarNumberLabel(activeSlot)} · ` : ''}${nested ? `${msg.subagentsHeader} · ` : ''}${botName ? `${botName} · ` : ''}${msg.agentNames[a.agent]} · ${a.title}`
+    const focusBtnHtml = renderFocusTerminalBtnHtml(a.terminalId, msg, 'tp-card-focus-btn')
+
     return `
       <div
         class="tp-item-card tp-live-card-clickable tp-row-state-${a.state}${isThinking ? ' tp-row-thinking' : ''}${nested ? ' tp-subagent-card' : ''}${botTone !== null ? ` tp-bot-tone-${botTone}` : ''}"
         style="--tp-rail:${railColor}${slotStylePart}"
-        role="button"
-        tabindex="0"
         data-live-agent-key="${escapeHtml(a.sessionKey)}"
         data-squad-key="${escapeHtml(squadLeadKey)}"
         ${activeSlot !== null ? `data-car-slot="${activeSlot}"` : ''}
         data-bot-kind="${botName ? 'bot' : 'manual'}"
         data-bot="${escapeHtml(botName ?? '')}"
-        aria-label="${escapeHtml(`${activeSlot !== null ? `${msg.raceCarNumberLabel(activeSlot)} · ` : ''}${nested ? `${msg.subagentsHeader} · ` : ''}${botName ? `${botName} · ` : ''}${msg.agentNames[a.agent]} · ${a.title}`)}"
       >
-        <div class="tp-live-row-l1">
+        <button
+          type="button"
+          class="tp-live-card-trigger"
+          data-live-card-trigger="${escapeHtml(a.sessionKey)}"
+          aria-label="${escapeHtml(cardAriaLabel)}"
+        ></button>
+        ${focusBtnHtml}
+        <div class="tp-live-row-l1${focusBtnHtml ? ' tp-live-row-l1-has-focus' : ''}">
           <div class="tp-live-title-wrap">
             ${leadBadgeHtml}
             ${aaaLiveStateHtml}
@@ -1400,9 +1408,8 @@ function renderLiveView(
           </div>
           <div class="tp-live-card-right">
             <span class="tp-mono-stat${isThinking ? ' tp-rate-thinking' : ''}" style="color:${rateColor}">
-              ${isThinking ? '<span class="tp-think-dots" aria-hidden="true">•••</span> ' : ''}${formatRateTokPerSec(a.liveOutRate)}<span class="tp-expand-chevron">›</span>
+              ${isThinking ? '<span class="tp-think-dots" aria-hidden="true">•••</span> ' : ''}${formatRateTokPerSec(a.liveOutRate)}<span class="tp-expand-chevron" aria-hidden="true">›</span>
             </span>
-            ${renderFocusTerminalBtnHtml(a.terminalId, msg)}
           </div>
         </div>
         <div class="tp-live-row-l2">
@@ -1414,7 +1421,7 @@ function renderLiveView(
             ${renderCostPillHtml(a.tokens, msg)}
             <span class="tp-meta-sep" aria-hidden="true">·</span>
             <span class="tp-meta-tok">${formatTokens(a.tokens.total)}</span>
-            ${renderSparklineSvg(a.sparkline, isThinking ? 'var(--tp-antigravity)' : color)}
+            ${renderSparklineSvg(a.sparkline, isThinking ? 'var(--tp-status-waiting)' : color)}
           </div>
         </div>
         <div class="tp-live-row-l3">
@@ -1612,7 +1619,10 @@ function renderSessionsView(
     snap.workspace.branch
   )
   const summaryTitle = sessionsScope === 'all' ? msg.allWorkspacesLabel : currentProjWt
-  const sortHint = sessionsSort === 'cost' ? msg.sortedCostHint : msg.sortedNewestHint
+  const costSortHintHtml =
+    sessionsSort === 'cost'
+      ? `<div class="tp-sessions-hero-hint">${escapeHtml(msg.sortedCostHint)}</div>`
+      : ''
 
   const controlsHtml = `
     <div class="tp-period-controls">
@@ -1645,10 +1655,9 @@ function renderSessionsView(
       <div class="tp-sessions-hero-left">
         ${renderCostKpiHtml(sessionsCostSummary, msg)}
         <div class="tp-sessions-hero-sub" title="${escapeHtml(summaryTitle)}">${escapeHtml(summaryTitle)} · ${list.length} ${escapeHtml(msg.sessionsCountSuffix)}</div>
-        <div class="tp-sessions-hero-hint">${escapeHtml(sortHint)}</div>
+        ${costSortHintHtml}
       </div>
       <div class="tp-sessions-hero-right">
-        <div class="tp-sessions-hero-count">${list.length} ${escapeHtml(msg.sessionsCountSuffix)}</div>
         <div class="tp-sessions-hero-tok">${formatTokens(totalTok)} tok</div>
       </div>
     </div>
@@ -1774,33 +1783,36 @@ function renderPeriodView(
       ? renderSourceFilterStripHtml(sourceFilter, msg)
       : ''
 
+  const worktreeSubtitleLabel =
+    scope === 'worktree' && (snap.workspace.project || snap.workspace.name)
+      ? formatProjectWorktreeLabel(snap.workspace.project, snap.workspace.name, snap.workspace.branch)
+      : ''
+
   const periodSwitchHtml = `
     <div class="tp-period-controls">
-      <div class="tp-scope-switch" role="tablist" aria-label="${escapeHtml(msg.navShort.stats)}">
+      <div class="tp-scope-switch" role="group" aria-label="${escapeHtml(msg.navShort.stats)}">
         ${(['day', 'week', 'month'] as const)
           .map(
             (p) => `
-          <button type="button" class="tp-scope-btn ${periodKey === p ? 'active' : ''}" data-tab="${p}">
+          <button type="button" class="tp-scope-btn ${periodKey === p ? 'active' : ''}" data-tab="${p}" aria-pressed="${periodKey === p ? 'true' : 'false'}">
             ${escapeHtml(msg.navShort[p])}
           </button>`
           )
           .join('')}
       </div>
-      <div class="tp-scope-switch">
-        <button type="button" class="tp-scope-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">
+      <div class="tp-scope-switch" role="group" aria-label="${escapeHtml(msg.sessionsScopeAriaLabel)}">
+        <button type="button" class="tp-scope-btn ${scope === 'all' ? 'active' : ''}" data-scope="all" aria-pressed="${scope === 'all' ? 'true' : 'false'}">
           ${escapeHtml(msg.scopeAll)}
         </button>
-        <button type="button" class="tp-scope-btn ${scope === 'worktree' ? 'active' : ''}" data-scope="worktree">
+        <button type="button" class="tp-scope-btn ${scope === 'worktree' ? 'active' : ''}" data-scope="worktree" aria-pressed="${scope === 'worktree' ? 'true' : 'false'}">
           ${escapeHtml(msg.scopeWorktree)}
         </button>
       </div>
     </div>
     ${sourceFilterStripHtml}
     ${
-      scope === 'worktree' && (snap.workspace.project || snap.workspace.name)
-        ? `<div class="tp-kpi-meta" style="margin-top:-2px">${escapeHtml(
-            formatProjectWorktreeLabel(snap.workspace.project, snap.workspace.name, snap.workspace.branch)
-          )}</div>`
+      worktreeSubtitleLabel
+        ? `<div class="tp-stats-worktree-sub" title="${escapeHtml(worktreeSubtitleLabel)}">${escapeHtml(worktreeSubtitleLabel)}</div>`
         : ''
     }
   `
@@ -1877,11 +1889,11 @@ function renderPeriodView(
   const breakdownSwitchHtml = `
     <div class="tp-stats-breakdown-hdr">
       <div class="tp-kpi-label">${escapeHtml(breakdownHeader)}</div>
-      <div class="tp-scope-switch">
+      <div class="tp-scope-switch" role="group" aria-label="${escapeHtml(breakdownHeader)}">
         ${breakdownModes
           .map(
             (mode) => `
-          <button type="button" class="tp-scope-btn ${effectiveBreakdown === mode ? 'active' : ''}" data-breakdown="${mode}">
+          <button type="button" class="tp-scope-btn ${effectiveBreakdown === mode ? 'active' : ''}" data-breakdown="${mode}" aria-pressed="${effectiveBreakdown === mode ? 'true' : 'false'}">
             ${escapeHtml(msg.breakdownModes[mode])}
           </button>`
           )
@@ -2070,12 +2082,11 @@ export function getQuotaSeverity(
 
 export function renderQuotaGaugeSvg(
   usedPercent: number,
-  usedLabel: string,
+  _usedLabel: string,
   alertPercent?: number | null
 ): string {
   const pct = Math.max(0, Math.min(100, Number.isFinite(usedPercent) ? usedPercent : 0))
   const severity = getQuotaSeverity(pct, alertPercent)
-  const pctDisplay = Math.round(pct)
   const dashOffset = QUOTA_ARC_LEN * (1 - pct / 100)
   const fillPath =
     pct > 0
@@ -2083,11 +2094,9 @@ export function renderQuotaGaugeSvg(
       : ''
 
   return `
-    <svg class="tp-quota-gauge-svg" viewBox="0 0 100 86" role="img" aria-label="${pctDisplay}% ${escapeHtml(usedLabel)}">
+    <svg class="tp-quota-gauge-svg" viewBox="0 0 100 86" aria-hidden="true">
       <path class="tp-quota-arc-track" d="${QUOTA_ARC_PATH}" fill="none" stroke-width="10" stroke-linecap="round"/>
       ${fillPath}
-      <text class="tp-quota-pct-text tp-quota-pct-${severity}" x="50" y="52" text-anchor="middle" dominant-baseline="central">${pctDisplay}%</text>
-      <text class="tp-quota-pct-sub" x="50" y="69" text-anchor="middle">${escapeHtml(usedLabel)}</text>
     </svg>
   `
 }
@@ -2133,6 +2142,12 @@ function renderQuotaWindowTile(
       : severity === 'warn'
         ? msg.aaaStatusTags.quotaWarn
         : msg.aaaStatusTags.quotaNormal
+  const severityMarkHtml =
+    severity === 'crit'
+      ? '<span class="tp-quota-sev-mark tp-quota-sev-crit" aria-hidden="true">!</span>'
+      : severity === 'warn'
+        ? '<span class="tp-quota-sev-mark tp-quota-sev-warn" aria-hidden="true">⚠</span>'
+        : ''
 
   return `
     <div class="tp-quota-gauge-tile">
@@ -2140,7 +2155,7 @@ function renderQuotaWindowTile(
       <div class="tp-quota-gauge-info">
         <div class="tp-quota-window-title">${escapeHtml(windowLabel)}</div>
         <div class="tp-quota-gauge-pct-row">
-          <div class="tp-quota-gauge-pct tp-quota-val-${severity}">${pctDisplay}%</div>
+          <div class="tp-quota-gauge-pct tp-quota-val-${severity}">${severityMarkHtml}<span>${pctDisplay}%</span></div>
           <span class="tp-aaa-status-tag tp-aaa-status-quota-${severity}" data-aaa-quota-severity="${severity}">${escapeHtml(aaaSeverityLabel)}</span>
         </div>
         <div class="tp-quota-reset-meta" title="${escapeHtml(metaTitle)}">${escapeHtml(primaryMeta)}</div>
@@ -2534,8 +2549,9 @@ function renderQuotaProviderCard(
         : p.error || (p.status === 'error' ? msg.quotaErrorLabel : msg.quotaUnavailableLabel)
     const reasonCls =
       p.status === 'error' ? 'tp-quota-reason-banner tp-quota-reason-error' : 'tp-quota-reason-banner'
+    const reasonRole = p.status === 'error' ? ' role="alert"' : ''
     bodyHtml = `
-      <div class="${reasonCls}">${escapeHtml(reasonText)}</div>
+      <div class="${reasonCls}"${reasonRole}>${escapeHtml(reasonText)}</div>
       ${renderLocalUsageTiles(p.local, msg)}
     `
   }
@@ -2646,7 +2662,7 @@ export function renderQuotasView(
 
   const effectiveError = quotasError || quotas?.lastError || null
   const errorBannerHtml = effectiveError
-    ? `<div class="tp-quota-reason-banner tp-quota-reason-error">${escapeHtml(effectiveError)}</div>`
+    ? `<div class="tp-quota-reason-banner tp-quota-reason-error" role="alert">${escapeHtml(effectiveError)}</div>`
     : ''
 
   if (!quotas) {
@@ -2759,6 +2775,7 @@ export function renderDashboardShellHtml(params: {
   isSyncingPricing?: boolean
   quotasError?: string | null
   collapsedGroups?: CollapsedGroups
+  statusAnnouncement?: string
   nowMs?: number
 }): string {
   const {
@@ -2783,7 +2800,8 @@ export function renderDashboardShellHtml(params: {
     isRefreshingQuotas = false,
     isSyncingPricing = false,
     quotasError = null,
-    collapsedGroups = {}
+    collapsedGroups = {},
+    statusAnnouncement = ''
   } = params
   const nowMs = params.nowMs ?? Date.now()
   const msg = getMessages(locale)
@@ -2832,7 +2850,7 @@ export function renderDashboardShellHtml(params: {
       const innerHtml = entry.isActive
         ? `${entry.icon}<span class="tp-nav-label">${escapeHtml(entry.shortLabel)}</span>`
         : entry.icon
-      return `<button type="button" role="tab" aria-selected="${entry.isActive ? 'true' : 'false'}" class="${btnCls}" data-tab="${entry.targetTab}" title="${escapeHtml(entry.fullLabel)}" aria-label="${escapeHtml(entry.fullLabel)}">${innerHtml}</button>`
+      return `<button type="button" role="tab" aria-selected="${entry.isActive ? 'true' : 'false'}" tabindex="${entry.isActive ? '0' : '-1'}" data-nav-tab="1" class="${btnCls}" data-tab="${entry.targetTab}" title="${escapeHtml(entry.fullLabel)}" aria-label="${escapeHtml(entry.fullLabel)}">${innerHtml}</button>`
     })
     .join('')
 
@@ -2847,7 +2865,7 @@ export function renderDashboardShellHtml(params: {
             : null)
       : null
 
-  let mainBodyHtml = `<div class="tp-empty">${escapeHtml(tab === 'quotas' ? msg.quotaLoadingLabel : 'Loading…')}</div>`
+  let mainBodyHtml = `<div class="tp-empty">${escapeHtml(tab === 'quotas' ? msg.quotaLoadingLabel : msg.loadingLabel)}</div>`
   let pricingFooterHtml = ''
 
   if (snap) {
@@ -2917,7 +2935,7 @@ export function renderDashboardShellHtml(params: {
           title="${escapeHtml(msg.syncPricingTooltip)}"
           aria-label="${escapeHtml(msg.syncPricingTooltip)}"
         >
-          <i class="tp-dot" style="background:${p.source === 'online' ? 'var(--tp-status-working)' : 'var(--tp-status-waiting)'}"></i>
+          <i class="tp-dot" style="background:${p.source === 'online' ? 'var(--tp-status-working)' : 'var(--tp-quota-warn)'}"></i>
           <span>${escapeHtml(pSourceLabel)}${syncTime ? ` · ${escapeHtml(syncTime)}` : ''}</span>
         </button>
         <span title="${escapeHtml(msg.pricingModelsTooltip)}">${escapeHtml(msg.pricingModelsLoaded(p.modelCount))}</span>
@@ -2958,6 +2976,7 @@ export function renderDashboardShellHtml(params: {
     </main>
 
     ${pricingFooterHtml}
+    <div id="tp-live-status" class="tp-sr-only" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(statusAnnouncement)}</div>
   `
 }
 
@@ -3039,6 +3058,10 @@ export function captureFocusAnchor(
   if (focusTermBtn && focusTermBtn.dataset.focusTerminalId) {
     return { kind: 'focus-term', terminalId: focusTermBtn.dataset.focusTerminalId }
   }
+  const cardTrigger = el.closest<HTMLElement>('[data-live-card-trigger]')
+  if (cardTrigger && cardTrigger.dataset.liveCardTrigger) {
+    return { kind: 'card', sessionKey: cardTrigger.dataset.liveCardTrigger }
+  }
   const card = el.closest<HTMLElement>('[data-live-agent-key]')
   if (card && card.dataset.liveAgentKey) {
     return { kind: 'card', sessionKey: card.dataset.liveAgentKey }
@@ -3105,10 +3128,18 @@ export function restoreFocusAnchor(
       }
     }
   } else if (anchor.kind === 'card') {
-    for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-live-agent-key]'))) {
-      if (el.dataset.liveAgentKey === anchor.sessionKey) {
+    for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-live-card-trigger]'))) {
+      if (el.dataset.liveCardTrigger === anchor.sessionKey) {
         match = el
         break
+      }
+    }
+    if (!match) {
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-live-agent-key]'))) {
+        if (el.dataset.liveAgentKey === anchor.sessionKey) {
+          match = el
+          break
+        }
       }
     }
   } else if (anchor.kind === 'sessions-scope') {
@@ -3362,6 +3393,78 @@ export function initBrowserPanel(): void {
   let lastRenderSignature: string | null = null
   let themeRevision = 0
   let quotasRevision = 0
+  let statusAnnounceTimer: ReturnType<typeof setTimeout> | null = null
+  let hasWorkerThemeSynced = false
+  let userOverrodeTheme = false
+
+  function stopStatusAnnounceTimer(): void {
+    if (statusAnnounceTimer !== null) {
+      clearTimeout(statusAnnounceTimer)
+      statusAnnounceTimer = null
+    }
+  }
+
+  function announceStatus(text: string): void {
+    stopStatusAnnounceTimer()
+    const currentRegion = appRoot?.querySelector<HTMLElement>('#tp-live-status')
+    if (currentRegion) {
+      currentRegion.textContent = ''
+    }
+    if (!text) return
+    statusAnnounceTimer = setTimeout(() => {
+      statusAnnounceTimer = null
+      const liveRegion = appRoot?.querySelector<HTMLElement>('#tp-live-status')
+      if (liveRegion) {
+        liveRegion.textContent = text
+      }
+    }, 30)
+  }
+
+  function persistThemeToWorker(theme: PanelTheme): void {
+    if (typeof window.orca === 'undefined' || typeof window.orca.plugin?.request !== 'function') {
+      return
+    }
+    try {
+      const res = window.orca.plugin.request('theme.set', { theme })
+      if (res && typeof (res as Promise<unknown>).catch === 'function') {
+        void (res as Promise<unknown>).catch(() => {
+          // Ignore transient storage persistence errors
+        })
+      }
+    } catch {
+      // Ignore sync request failure in minimal test harnesses
+    }
+  }
+
+  function syncThemeFromWorkerSnapshot(nextSnap: DashboardSnapshot): void {
+    if (userOverrodeTheme || hasWorkerThemeSynced) return
+    hasWorkerThemeSynced = true
+    const workerTheme = nextSnap.theme
+    if (workerTheme === 'orca' || workerTheme === 'terminal' || workerTheme === 'aaa') {
+      if (workerTheme !== currentTheme) {
+        currentTheme = workerTheme
+        applyPanelThemeToDocument(currentTheme)
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, currentTheme)
+        } catch {
+          // Ignore storage access errors in strict frames
+        }
+        syncLiveStreamEngines()
+      }
+      return
+    }
+    // Migrate legacy localStorage['tp.theme'] to plugin storage:own on first upgrade
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const legacyRaw = localStorage.getItem(THEME_STORAGE_KEY)
+        if (legacyRaw === 'orca' || legacyRaw === 'terminal' || legacyRaw === 'aaa') {
+          persistThemeToWorker(legacyRaw)
+        }
+      }
+    } catch {
+      // Ignore storage access errors in strict frames
+    }
+  }
 
   function prefersReducedMotion(): boolean {
     let mediaMatches = false
@@ -3430,6 +3533,7 @@ export function initBrowserPanel(): void {
   function acceptSnapshot(nextSnap: DashboardSnapshot): boolean {
     if (snapshot && nextSnap.generatedAt < snapshot.generatedAt) return false
     snapshot = nextSnap
+    syncThemeFromWorkerSnapshot(nextSnap)
     syncRaceFinishAnimations(nextSnap, Date.now())
     return true
   }
@@ -3688,7 +3792,7 @@ export function initBrowserPanel(): void {
   }
 
   function stepStreamRaf(nowPerfMs: number): void {
-    if (currentTab !== 'live' || !selectedLiveAgentKey || document.hidden) {
+    if (currentTab !== 'live' || !selectedLiveAgentKey || document.hidden || prefersReducedMotion()) {
       stopStreamRaf()
       return
     }
@@ -3720,9 +3824,23 @@ export function initBrowserPanel(): void {
         void pollSelectedAgentOnce()
       }, 1000)
     }
+    if (prefersReducedMotion()) {
+      stopStreamRaf()
+      return
+    }
     if (streamRafId === null) {
       streamLastFramePerfMs = performance.now()
       streamRafId = requestAnimationFrame(stepStreamRaf)
+    }
+  }
+
+  function snapStreamSamplesForDiscreteUpdate(): void {
+    for (const sample of streamSamples.values()) {
+      sample.outCur = sample.outTarget
+      sample.inCur = sample.inTarget
+    }
+    if (streamLatestEndSec > 0) {
+      streamPlayheadSec = streamLatestEndSec - 1.05
     }
   }
 
@@ -3734,6 +3852,10 @@ export function initBrowserPanel(): void {
     }
 
     ingestStreamAgent(agent, generatedAtMs)
+    if (prefersReducedMotion()) {
+      snapStreamSamplesForDiscreteUpdate()
+      renderStreamWaveFrame(0)
+    }
 
     const msg = getMessages(resolveEffectiveLocale())
     const providerModel = `${agent.providerLabel} · ${agent.modelLabel}`
@@ -4279,6 +4401,7 @@ export function initBrowserPanel(): void {
 
   function selectPanelTheme(nextTheme: PanelTheme, restoreTriggerFocus = true): void {
     const normalized = normalizePanelTheme(nextTheme)
+    userOverrodeTheme = true
     currentTheme = normalized
     themeMenuOpen = false
     applyPanelThemeToDocument(currentTheme)
@@ -4287,10 +4410,19 @@ export function initBrowserPanel(): void {
     } catch {
       // Ignore storage access errors in strict frames
     }
+    persistThemeToWorker(currentTheme)
     if (currentTab === 'live' && !selectedLiveAgentKey) {
       syncRaceFinishAnimations(snapshot, Date.now())
+    } else if (currentTab === 'live' && selectedLiveAgentKey) {
+      syncLiveStreamEngines()
+      if (prefersReducedMotion()) {
+        snapStreamSamplesForDiscreteUpdate()
+        renderStreamWaveFrame(0)
+      }
     }
     renderApp()
+    const msg = getMessages(resolveEffectiveLocale())
+    announceStatus(msg.themeTriggerTooltip(msg.themeOptions[currentTheme].label))
     if (restoreTriggerFocus) {
       focusThemeTrigger()
     }
@@ -4362,14 +4494,21 @@ export function initBrowserPanel(): void {
       return
     }
 
-    const liveCard = target.closest<HTMLElement>('[data-live-agent-key], [data-race-agent-key]')
+    const liveCard = target.closest<HTMLElement>(
+      '[data-live-card-trigger], [data-live-agent-key], [data-race-agent-key]'
+    )
     if (liveCard && currentTab === 'live') {
       const selectedText =
         typeof window !== 'undefined' && typeof window.getSelection === 'function'
           ? (window.getSelection()?.toString().trim() ?? '')
           : ''
       if (selectedText.length > 0) return
-      const key = (liveCard.dataset.liveAgentKey ?? liveCard.dataset.raceAgentKey ?? '').trim()
+      const key = (
+        liveCard.dataset.liveCardTrigger ??
+        liveCard.dataset.liveAgentKey ??
+        liveCard.dataset.raceAgentKey ??
+        ''
+      ).trim()
       if (key) {
         selectLiveAgent(key)
       }
@@ -4824,6 +4963,63 @@ export function initBrowserPanel(): void {
       }
     }
 
+    const navTab = target.closest<HTMLElement>('[data-nav-tab]')
+    if (navTab) {
+      const navButtons = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-nav-tab]'))
+      const primaryOrder: ViewTab[] = ['live', 'sessions', lastPeriodTab, 'quotas']
+      const activePrimaryIdx = primaryOrder.findIndex((t) =>
+        isPeriodTab(t) ? isPeriodTab(currentTab) : t === currentTab
+      )
+      const curIdx = navButtons.length > 0
+        ? navButtons.findIndex((btn) => btn === navTab || btn.dataset.tab === navTab.dataset.tab)
+        : activePrimaryIdx
+      const count = navButtons.length > 0 ? navButtons.length : primaryOrder.length
+      let nextIdx = -1
+      if (ev.key === 'ArrowRight') {
+        nextIdx = curIdx >= 0 ? (curIdx + 1) % count : 0
+      } else if (ev.key === 'ArrowLeft') {
+        nextIdx = curIdx >= 0 ? (curIdx - 1 + count) % count : count - 1
+      } else if (ev.key === 'Home') {
+        nextIdx = 0
+      } else if (ev.key === 'End') {
+        nextIdx = count - 1
+      }
+      if (nextIdx >= 0) {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault()
+        const targetTab = (
+          navButtons[nextIdx]?.dataset.tab ?? primaryOrder[nextIdx]
+        ) as ViewTab
+        if (TAB_ORDER.includes(targetTab)) {
+          currentTab = targetTab
+          if (isPeriodTab(targetTab)) lastPeriodTab = targetTab
+          if (currentTab !== 'live') {
+            stopFinishAnimTimer()
+            selectedLiveAgentKey = null
+            liveDetailAgent = null
+            hoveredSpotlight = null
+          } else {
+            syncRaceFinishAnimations(snapshot, Date.now())
+          }
+          try {
+            localStorage.setItem('tp.activeTab', currentTab)
+          } catch {
+            // Ignore
+          }
+          syncLiveStreamEngines()
+          renderApp()
+          const msg = getMessages(resolveEffectiveLocale())
+          announceStatus(msg.tabs[currentTab])
+          const nextNavBtns = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-nav-tab]'))
+          const focusTarget =
+            nextNavBtns.find((btn) => btn.dataset.tab === currentTab) ??
+            nextNavBtns[nextIdx] ??
+            null
+          focusElementSafe(focusTarget)
+        }
+        return
+      }
+    }
+
     if (ev.key === 'Enter' || ev.key === ' ') {
       if (target.closest('button, [data-focus-terminal-id]')) return
       const liveCard = target.closest<HTMLElement>('[data-live-agent-key], [data-race-agent-key]')
@@ -4853,6 +5049,7 @@ export function initBrowserPanel(): void {
 
   window.addEventListener('pagehide', () => {
     stopFinishAnimTimer()
+    stopStatusAnnounceTimer()
     if (livePollTimer !== null) {
       clearInterval(livePollTimer)
       livePollTimer = null

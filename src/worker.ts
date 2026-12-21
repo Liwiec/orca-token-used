@@ -42,6 +42,7 @@ import {
   type QuotaProviderSnapshot,
   type QuotaSeverity,
   type QuotasSnapshot,
+  type PanelTheme,
   type ScopeMode,
   type ScopedPeriodsSnapshot,
   type TokenBreakdown,
@@ -56,7 +57,12 @@ import {
 } from './scanner'
 
 const LOCALE_STORAGE_KEY = 'lastLocale.v1'
+export const WORKER_THEME_STORAGE_KEY = 'tp.theme.v1'
 const VALID_TABS: readonly ViewTab[] = ['live', 'sessions', 'day', 'week', 'month', 'quotas']
+
+function parseStoredTheme(raw: unknown): PanelTheme | null {
+  return raw === 'orca' || raw === 'terminal' || raw === 'aaa' ? raw : null
+}
 export const MAX_TAB_TITLE_CONCURRENCY = 3
 export const BOT_OWNERSHIP_TTL_MS = 60_000
 export const WORKTREE_PS_ARGS = ['worktree', 'ps', '--environment', 'local', '--limit', '500', '--json'] as const
@@ -1461,6 +1467,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   let phase2Running = false
   let phase2Promise: Promise<void> | null = null
   let backfillGeneration = 0
+  let savedPanelTheme: PanelTheme | null = null
 
   function buildSnapshotFromCurrentState(now = Date.now()): DashboardSnapshot {
     scanner.recordObservedOrcaAgents(runtime.liveAgents, now)
@@ -1473,6 +1480,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       alertPercent: quotaAlertPercent
     }
     snap.disabledAgents = [...disabledAgents]
+    if (savedPanelTheme !== null) {
+      snap.theme = savedPanelTheme
+    }
     const bounded = boundDashboardSnapshotForIpc(snap)
     latestSnapshot = bounded
     return bounded
@@ -1673,11 +1683,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   let hadQuotaCache = false
   try {
-    const [cachedPricing, cachedHist, cachedQuotas, savedLocale] = await Promise.all([
+    const [cachedPricing, cachedHist, cachedQuotas, savedLocale, rawTheme] = await Promise.all([
       orca.storage.get(PRICING_STORAGE_KEY),
       orca.storage.get(HISTORICAL_CACHE_STORAGE_KEY),
       orca.storage.get(QUOTAS_STORAGE_KEY),
-      orca.storage.get(LOCALE_STORAGE_KEY)
+      orca.storage.get(LOCALE_STORAGE_KEY),
+      orca.storage.get(WORKER_THEME_STORAGE_KEY)
     ])
     if (cachedPricing) pricing.loadFromCache(cachedPricing)
     if (cachedHist) scanner.hydrateHistoricalCache(cachedHist)
@@ -1686,6 +1697,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (typeof savedLocale === 'string' && savedLocale.trim()) {
       currentLocale = savedLocale.trim()
     }
+    savedPanelTheme = parseStoredTheme(rawTheme)
   } catch {
     // Proceed cleanly on cold start
   }
@@ -1810,6 +1822,23 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
           alertPercent: quotaAlertPercent
         }
       )
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('theme.set', async (input) => {
+      const nextTheme: PanelTheme = parseStoredTheme(input?.theme) ?? 'orca'
+      if (stopped) return { ok: false, theme: savedPanelTheme ?? 'orca' }
+      try {
+        await orca.storage.set(WORKER_THEME_STORAGE_KEY, nextTheme)
+        savedPanelTheme = nextTheme
+        if (latestSnapshot) {
+          latestSnapshot = { ...latestSnapshot, theme: nextTheme }
+        }
+        return { ok: true, theme: nextTheme }
+      } catch {
+        return { ok: false, theme: savedPanelTheme ?? 'orca' }
+      }
     })
   )
 

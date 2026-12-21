@@ -7,7 +7,6 @@ export interface UiMessages {
   tabs: Record<ViewTab, string>
   navShort: Record<ViewTab, string> & { stats: string }
   breakdownModes: { agent: string; model: string; project: string; bot: string }
-  tabSubtitles: Record<ViewTab, string>
   scopeAll: string
   scopeWorktree: string
   sourceFilterAll: string
@@ -49,9 +48,6 @@ export interface UiMessages {
   raceRulerStart: string
   raceRulerFinish: string
   raceDoneBadge: string
-  raceThinkBadge: string
-  raceWaitBadge: string
-  raceBlockedBadge: string
   raceCarNumberLabel: (slot: number) => string
   raceAaaStateShort: {
     thinking: string
@@ -66,7 +62,8 @@ export interface UiMessages {
   backgroundTasksHeader: string
   reasoningLabel: string
   reasoningNotRecorded: string
-  clickToInspectHint: string
+  backAriaLabel: string
+  loadingLabel: string
   focusTerminalTooltip: string
   outputStreamLabel: string
   inputStreamLabel: string
@@ -80,11 +77,8 @@ export interface UiMessages {
   sessionsSortAriaLabel: string
   sessionsSortNewest: string
   sessionsSortCost: string
-  sortedNewestHint: string
   sortedCostHint: string
-  worktreePrefix: string
   allWorkspacesLabel: string
-  allWorkspacesFallback: string
   chartHourHeader: string
   chartWeekHeader: string
   chartMonthHeader: string
@@ -182,14 +176,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: '專案',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: '即時 Agent 狀態、模型與 I/O 脈衝速率',
-      sessions: '依左側聚焦專案與 Worktree 由新到舊排列',
-      day: '今日 24 小時累計 Token 與費用',
-      week: '近 7 天累計趨勢與 Agent 佔比',
-      month: '近 30 天累計趨勢與 Agent 佔比',
-      quotas: 'Codex、Antigravity 與 Claude 的 5 小時與每週額度'
-    },
     scopeAll: '全機',
     scopeWorktree: '當前 Worktree',
     sourceFilterAll: '全部',
@@ -231,9 +217,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: '起跑',
     raceRulerFinish: '終點',
     raceDoneBadge: '完賽',
-    raceThinkBadge: '思考',
-    raceWaitBadge: '待命',
-    raceBlockedBadge: '阻擋',
     raceCarNumberLabel: (slot) => `車號 ${slot}`,
     raceAaaStateShort: {
       thinking: '思考',
@@ -248,7 +231,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: '背景任務',
     reasoningLabel: '推理等級',
     reasoningNotRecorded: '—',
-    clickToInspectHint: '點擊查看即時 I/O 波形',
+    backAriaLabel: '返回',
+    loadingLabel: '載入中…',
     focusTerminalTooltip: '跳轉至終端',
     outputStreamLabel: '模型輸出 · 回覆速度',
     inputStreamLabel: '送入模型 · 上下文速度',
@@ -262,11 +246,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: '選擇對話排序方式',
     sessionsSortNewest: '最新',
     sessionsSortCost: '花費',
-    sortedNewestHint: '由新到舊排序',
     sortedCostHint: '依花費由高到低排序',
-    worktreePrefix: '專案 / Worktree',
     allWorkspacesLabel: '全機工作區',
-    allWorkspacesFallback: '未聚焦特定 Worktree（顯示全部）',
     chartHourHeader: '今日各小時分佈（00:00–24:00）',
     chartWeekHeader: '近 7 天分佈趨勢',
     chartMonthHeader: '近 30 天分佈趨勢',
@@ -287,7 +268,7 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quota5hLabel: '5 小時視窗',
     quotaWeeklyLabel: '每週 (7d)',
     quotaUsedLabel: '已用',
-    quotaResetsIn: (countdown) => `${countdown}後重置`,
+    quotaResetsIn: (countdown) => `${countdown} 後重置`,
     quotaResetSoon: '即將重置',
     quotaNotApplicable: '不適用',
     quotaWeeklyOnlyHint: '僅含每週額度 · 無 5 小時上限',
@@ -386,14 +367,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: '项目',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: '实时 Agent 状态、模型与 I/O 脉冲速率',
-      sessions: '按左侧聚焦项目与 Worktree 从新到旧排列',
-      day: '今日 24 小时累计 Token 与费用',
-      week: '近 7 天累计趋势与 Agent 占比',
-      month: '近 30 天累计趋势与 Agent 占比',
-      quotas: 'Codex、Antigravity 与 Claude 的 5 小时及每周额度'
-    },
     scopeAll: '全机',
     scopeWorktree: '当前 Worktree',
     sourceFilterAll: '全部',
@@ -435,9 +408,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: '起跑',
     raceRulerFinish: '终点',
     raceDoneBadge: '完赛',
-    raceThinkBadge: '思考',
-    raceWaitBadge: '待命',
-    raceBlockedBadge: '阻挡',
     raceCarNumberLabel: (slot) => `车号 ${slot}`,
     raceAaaStateShort: {
       thinking: '思考',
@@ -452,7 +422,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: '后台任务',
     reasoningLabel: '推理等级',
     reasoningNotRecorded: '—',
-    clickToInspectHint: '点击查看实时 I/O 波形',
+    backAriaLabel: '返回',
+    loadingLabel: '加载中…',
     focusTerminalTooltip: '跳转至终端',
     outputStreamLabel: '模型输出 · 回复速度',
     inputStreamLabel: '送入模型 · 上下文速度',
@@ -466,11 +437,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: '选择对话排序方式',
     sessionsSortNewest: '最新',
     sessionsSortCost: '费用',
-    sortedNewestHint: '按从新到旧排序',
     sortedCostHint: '按费用由高到低排序',
-    worktreePrefix: '项目 / Worktree',
     allWorkspacesLabel: '全机工作区',
-    allWorkspacesFallback: '未聚焦特定 Worktree（显示全部）',
     chartHourHeader: '今日各小时分布（00:00–24:00）',
     chartWeekHeader: '近 7 天分布趋势',
     chartMonthHeader: '近 30 天分布趋势',
@@ -491,7 +459,7 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     quota5hLabel: '5 小时窗口',
     quotaWeeklyLabel: '每周 (7d)',
     quotaUsedLabel: '已用',
-    quotaResetsIn: (countdown) => `${countdown}后重置`,
+    quotaResetsIn: (countdown) => `${countdown} 后重置`,
     quotaResetSoon: '即将重置',
     quotaNotApplicable: '不适用',
     quotaWeeklyOnlyHint: '仅含每周额度 · 无 5 小时上限',
@@ -590,14 +558,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: 'Project',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: 'Active agents, provider models & live I/O telemetry',
-      sessions: 'Focused project & worktree sessions sorted newest first',
-      day: '24-hour token consumption & estimated spend',
-      week: 'Last 7 days trend & agent breakdown',
-      month: 'Last 30 days trend & agent breakdown',
-      quotas: '5-hour & weekly plan limits across Codex, Antigravity & Claude'
-    },
     scopeAll: 'All Machine',
     scopeWorktree: 'Worktree',
     sourceFilterAll: 'All',
@@ -639,9 +599,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: 'START',
     raceRulerFinish: 'FINISH',
     raceDoneBadge: 'DONE',
-    raceThinkBadge: 'THINK',
-    raceWaitBadge: 'WAIT',
-    raceBlockedBadge: 'BLOCK',
     raceCarNumberLabel: (slot) => `Car #${slot}`,
     raceAaaStateShort: {
       thinking: 'THK',
@@ -656,7 +613,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: 'BACKGROUND TASKS',
     reasoningLabel: 'REASONING',
     reasoningNotRecorded: '—',
-    clickToInspectHint: 'Click to inspect live I/O telemetry',
+    backAriaLabel: 'Back',
+    loadingLabel: 'Loading…',
     focusTerminalTooltip: 'Focus terminal',
     outputStreamLabel: 'MODEL OUTPUT · REPLY RATE',
     inputStreamLabel: 'MODEL INPUT · CONTEXT RATE',
@@ -670,11 +628,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: 'Sort conversations',
     sessionsSortNewest: 'Newest',
     sessionsSortCost: 'Cost',
-    sortedNewestHint: 'Sorted newest to oldest',
     sortedCostHint: 'Sorted highest cost first',
-    worktreePrefix: 'Project / Worktree',
     allWorkspacesLabel: 'All workspaces',
-    allWorkspacesFallback: 'All workspaces',
     chartHourHeader: 'TODAY BY HOUR (00:00–24:00)',
     chartWeekHeader: 'LAST 7 DAYS',
     chartMonthHeader: 'LAST 30 DAYS',
@@ -794,14 +749,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: 'プロジェクト',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: '実行中エージェント・モデル・I/O ストリーム',
-      sessions: '選択中のプロジェクト＆ワークツリーの会話（新しい順）',
-      day: '過去24時間のトークン消費と推定コスト',
-      week: '過去7日間の推移とエージェント別内訳',
-      month: '過去30日間の推移とエージェント別内訳',
-      quotas: 'Codex・Antigravity・Claude の5時間／週間利用枠'
-    },
     scopeAll: 'マシン全体',
     scopeWorktree: 'ワークツリー',
     sourceFilterAll: 'すべて',
@@ -843,9 +790,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: 'START',
     raceRulerFinish: 'FINISH',
     raceDoneBadge: '完了',
-    raceThinkBadge: '思考',
-    raceWaitBadge: '待機',
-    raceBlockedBadge: '停止',
     raceCarNumberLabel: (slot) => `車両 #${slot}`,
     raceAaaStateShort: {
       thinking: '思考',
@@ -860,7 +804,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: 'バックグラウンドタスク',
     reasoningLabel: '推論レベル',
     reasoningNotRecorded: '—',
-    clickToInspectHint: 'クリックでライブ I/O を表示',
+    backAriaLabel: '戻る',
+    loadingLabel: '読み込み中…',
     focusTerminalTooltip: '端末へ移動',
     outputStreamLabel: 'モデル出力 · 返信速度',
     inputStreamLabel: 'モデル入力 · コンテキスト速度',
@@ -874,11 +819,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: '会話の並び替え',
     sessionsSortNewest: '最新',
     sessionsSortCost: 'コスト',
-    sortedNewestHint: '新しい順',
     sortedCostHint: 'コストが高い順',
-    worktreePrefix: 'プロジェクト',
     allWorkspacesLabel: 'すべてのワークスペース',
-    allWorkspacesFallback: 'すべてのワークスペース',
     chartHourHeader: '時間帯別推移（00:00–24:00）',
     chartWeekHeader: '過去7日間の推移',
     chartMonthHeader: '過去30日間の推移',
@@ -998,14 +940,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: '프로젝트',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: '실행 중인 에이전트, 모델 및 실시간 I/O 파형',
-      sessions: '선택된 프로젝트 및 워크트리 대화 목록 (최신순)',
-      day: '오늘 24시간 토큰 사용량 및 예상 비용',
-      week: '최근 7일 추이 및 에이전트별 비중',
-      month: '최근 30일 추이 및 에이전트별 비중',
-      quotas: 'Codex, Antigravity, Claude의 5시간 및 주간 한도'
-    },
     scopeAll: '전체 기기',
     scopeWorktree: '워크트리',
     sourceFilterAll: '전체',
@@ -1047,9 +981,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: '출발',
     raceRulerFinish: '결승',
     raceDoneBadge: '완료',
-    raceThinkBadge: '사고',
-    raceWaitBadge: '대기',
-    raceBlockedBadge: '차단',
     raceCarNumberLabel: (slot) => `차량 #${slot}`,
     raceAaaStateShort: {
       thinking: '사고',
@@ -1064,7 +995,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: '백그라운드 작업',
     reasoningLabel: '추론 레벨',
     reasoningNotRecorded: '—',
-    clickToInspectHint: '클릭하여 실시간 I/O 파형 보기',
+    backAriaLabel: '뒤로',
+    loadingLabel: '불러오는 중…',
     focusTerminalTooltip: '터미널로 이동',
     outputStreamLabel: '모델 출력 · 응답 속도',
     inputStreamLabel: '모델 입력 · 컨텍스트 속도',
@@ -1078,11 +1010,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: '대화 정렬 기준',
     sessionsSortNewest: '최신순',
     sessionsSortCost: '비용순',
-    sortedNewestHint: '최신순 정렬',
     sortedCostHint: '비용 높은 순 정렬',
-    worktreePrefix: '프로젝트',
     allWorkspacesLabel: '전체 워크스페이스',
-    allWorkspacesFallback: '전체 워크스페이스',
     chartHourHeader: '시간대별 분포 (00:00–24:00)',
     chartWeekHeader: '최근 7일 추이',
     chartMonthHeader: '최근 30일 추이',
@@ -1202,14 +1131,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       project: 'Projekt',
       bot: 'Orcabot'
     },
-    tabSubtitles: {
-      live: 'Aktivní agenti, modely a živá I/O telemetrie',
-      sessions: 'Relace vybraného projektu a worktree, od nejnovějších',
-      day: 'Spotřeba tokenů a odhad nákladů za 24 hodin',
-      week: 'Trend za posledních 7 dní a rozpad podle agentů',
-      month: 'Trend za posledních 30 dní a rozpad podle agentů',
-      quotas: '5hodinové a týdenní limity plánů Codex, Antigravity a Claude'
-    },
     scopeAll: 'Celý počítač',
     scopeWorktree: 'Worktree',
     sourceFilterAll: 'Vše',
@@ -1251,9 +1172,6 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceRulerStart: 'START',
     raceRulerFinish: 'CÍL',
     raceDoneBadge: 'HOTOVO',
-    raceThinkBadge: 'MYSLÍ',
-    raceWaitBadge: 'ČEKÁ',
-    raceBlockedBadge: 'BLOK',
     raceCarNumberLabel: (slot) => `Vůz #${slot}`,
     raceAaaStateShort: {
       thinking: 'MYSL',
@@ -1268,7 +1186,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     backgroundTasksHeader: 'ÚLOHY NA POZADÍ',
     reasoningLabel: 'ÚROVEŇ ODVOZOVÁNÍ',
     reasoningNotRecorded: '—',
-    clickToInspectHint: 'Kliknutím zobrazíte živou I/O telemetrii',
+    backAriaLabel: 'Zpět',
+    loadingLabel: 'Načítání…',
     focusTerminalTooltip: 'Přejít do terminálu',
     outputStreamLabel: 'VÝSTUP MODELU · RYCHLOST ODPOVĚDI',
     inputStreamLabel: 'VSTUP MODELU · RYCHLOST KONTEXTU',
@@ -1282,11 +1201,8 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     sessionsSortAriaLabel: 'Řazení konverzací',
     sessionsSortNewest: 'Nejnovější',
     sessionsSortCost: 'Náklady',
-    sortedNewestHint: 'Seřazeno od nejnovějších',
     sortedCostHint: 'Seřazeno od nejvyšších nákladů',
-    worktreePrefix: 'Projekt / Worktree',
     allWorkspacesLabel: 'Všechny pracovní prostory',
-    allWorkspacesFallback: 'Všechny pracovní prostory',
     chartHourHeader: 'DNES PO HODINÁCH (00:00–24:00)',
     chartWeekHeader: 'POSLEDNÍCH 7 DNÍ',
     chartMonthHeader: 'POSLEDNÍCH 30 DNÍ',

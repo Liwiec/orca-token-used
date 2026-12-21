@@ -6,6 +6,8 @@ export type DashboardTab = 'live' | 'sessions' | 'day' | 'week' | 'month' | 'quo
 
 export type ViewTab = DashboardTab
 
+export type PanelTheme = 'orca' | 'terminal' | 'aaa'
+
 export type ScopeMode = 'all' | 'worktree'
 
 export type SessionsSortMode = 'newest' | 'cost'
@@ -444,6 +446,8 @@ export interface DashboardSnapshot {
   quotas?: QuotasSnapshot
   /** Agents switched off in the plugin settings; the panel drops any open detail of them. */
   disabledAgents?: AgentKind[]
+  /** Persisted panel theme stored in plugin `storage:own` when explicitly set. */
+  theme?: PanelTheme
   live: {
     tokens: TokenBreakdown
     tps: TpsStats
@@ -487,6 +491,10 @@ declare module 'orca' {
     'quotas.refresh': {
       input: Record<string, never>
       output: QuotasSnapshot
+    }
+    'theme.set': {
+      input: { theme: PanelTheme }
+      output: { ok: boolean; theme: PanelTheme }
     }
     'view.set': {
       input: { tab?: ViewTab; scope?: ScopeMode; locale?: string; liveAgentKey?: string | null }

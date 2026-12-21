@@ -571,9 +571,9 @@ describe('UI Redesign v2: Sessions TODAY/EARLIER Grouping, Stats Layout, Quotas 
       assert.ok(m.raceRulerStart.length > 0, `${loc}: raceRulerStart`)
       assert.ok(m.raceRulerFinish.length > 0, `${loc}: raceRulerFinish`)
       assert.ok(m.raceDoneBadge.length > 0, `${loc}: raceDoneBadge`)
-      assert.ok(m.raceThinkBadge.length > 0, `${loc}: raceThinkBadge`)
-      assert.ok(m.raceWaitBadge.length > 0, `${loc}: raceWaitBadge`)
-      assert.ok(m.raceBlockedBadge.length > 0, `${loc}: raceBlockedBadge`)
+      assert.ok(m.raceAaaStateShort.thinking.length > 0, `${loc}: raceAaaStateShort.thinking`)
+      assert.ok(m.raceAaaStateShort.waiting.length > 0, `${loc}: raceAaaStateShort.waiting`)
+      assert.ok(m.raceAaaStateShort.blocked.length > 0, `${loc}: raceAaaStateShort.blocked`)
     }
   })
 })

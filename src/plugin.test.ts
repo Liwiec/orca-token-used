@@ -2528,12 +2528,14 @@ describe('Quotas & Limits Tab UI Rendering (renderDashboardShellHtml)', () => {
     assert.ok(activeTabMatch[0].includes('data-tab="quotas"'))
     assert.ok(activeTabMatch[1].includes(`<span class="tp-nav-label">${getMessages('en').navShort.quotas}</span>`))
 
-    // Exactly ONE 240-degree SVG gauge for Codex (Weekly 41%), NOT a fake 5h gauge
+    // Exactly ONE 240-degree decorative SVG gauge for Codex (Weekly 41%), NOT a fake 5h gauge
     const gaugeSvgs = html.match(/<svg class="tp-quota-gauge-svg"[\s\S]*?<\/svg>/g) ?? []
     assert.equal(gaugeSvgs.length, 1)
+    assert.ok(gaugeSvgs[0].includes('aria-hidden="true"'))
+    assert.ok(!gaugeSvgs[0].includes('<text'))
     assert.ok(gaugeSvgs[0].includes('M 17.09 71.00 A 38 38 0 1 1 82.91 71.00'))
-    assert.ok(gaugeSvgs[0].includes('41%'))
     assert.ok(gaugeSvgs[0].includes('tp-quota-arc-normal'))
+    assert.ok(html.includes('tp-quota-val-normal"><span>41%</span>'))
 
     // 5h Window N/A tile + weekly-only hint + reset credits pill
     assert.ok(html.includes('tp-quota-na-tile'))
@@ -2632,13 +2634,15 @@ describe('Quotas & Limits Tab UI Rendering (renderDashboardShellHtml)', () => {
     assert.ok(html.includes('Gemini Models'))
     assert.ok(html.includes('Claude and GPT models'))
 
-    // 2 pools * 2 windows (5h + Weekly) = 4 SVG gauges
+    // 2 pools * 2 windows (5h + Weekly) = 4 decorative SVG gauges + visible tile percentages
     const gaugeSvgs = html.match(/<svg class="tp-quota-gauge-svg"[\s\S]*?<\/svg>/g) ?? []
     assert.equal(gaugeSvgs.length, 4)
-    assert.ok(gaugeSvgs[0].includes('15%'))
-    assert.ok(gaugeSvgs[1].includes('5%'))
-    assert.ok(gaugeSvgs[2].includes('80%'))
-    assert.ok(gaugeSvgs[3].includes('95%'))
+    for (const svg of gaugeSvgs) {
+      assert.ok(svg.includes('aria-hidden="true"'))
+      assert.ok(!svg.includes('<text'))
+    }
+    const gaugePcts = [...html.matchAll(/class="tp-quota-gauge-pct [^"]+">[\s\S]*?<span>(\d+%)<\/span>/g)].map((m) => m[1])
+    assert.deepEqual(gaugePcts, ['15%', '5%', '80%', '95%'])
 
     // Multi-account list renders both accounts and active badge
     assert.ok(html.includes('data-collapse-key="quotas:accounts:antigravity"'))
@@ -3137,9 +3141,9 @@ describe('Quotas & Limits Tab UI Rendering (renderDashboardShellHtml)', () => {
     assert.ok(html.includes('$8.50'))
     assert.ok(html.includes('64 turns'))
 
-    // Error state renders error status pill + error reason banner
+    // Error state renders error status pill + error reason banner with role="alert"
     assert.ok(html.includes('tp-quota-status-error'))
-    assert.ok(html.includes('<div class="tp-quota-reason-banner tp-quota-reason-error">orca account list exited with code 1</div>'))
+    assert.ok(html.includes('<div class="tp-quota-reason-banner tp-quota-reason-error" role="alert">orca account list exited with code 1</div>'))
   })
 
   test('applies unified severity color classes using default 85%/95% thresholds and clamps edge values (0%, 100%, -25%, 150%, NaN, Infinity)', () => {
@@ -3184,46 +3188,52 @@ describe('Quotas & Limits Tab UI Rendering (renderDashboardShellHtml)', () => {
 
     const gaugeSvgs = html.match(/<svg class="tp-quota-gauge-svg"[\s\S]*?<\/svg>/g) ?? []
     assert.equal(gaugeSvgs.length, 10)
+    const gaugePcts = [...html.matchAll(/class="tp-quota-gauge-pct (tp-quota-val-[a-z]+)">([\s\S]*?)<\/div>/g)].map(
+      (m) => ({ cls: m[1], inner: m[2] })
+    )
+    assert.equal(gaugePcts.length, 10)
 
     // 84.9% -> normal (below default 85% warn threshold)
     assert.ok(gaugeSvgs[0].includes('tp-quota-arc-normal'))
-    assert.ok(gaugeSvgs[0].includes('tp-quota-pct-normal'))
-    assert.ok(gaugeSvgs[0].includes('85%')) // rounded display while severity stays normal (< 85)
+    assert.equal(gaugePcts[0].cls, 'tp-quota-val-normal')
+    assert.ok(gaugePcts[0].inner.includes('85%')) // rounded display while severity stays normal (< 85)
 
     // 0% -> normal, no fill path
-    assert.ok(gaugeSvgs[1].includes('0%'))
-    assert.ok(gaugeSvgs[1].includes('tp-quota-pct-normal'))
+    assert.ok(gaugePcts[1].inner.includes('0%'))
+    assert.equal(gaugePcts[1].cls, 'tp-quota-val-normal')
     assert.ok(!gaugeSvgs[1].includes('tp-quota-arc-fill'))
 
-    // 85% and 94.9% -> warn
+    // 85% and 94.9% -> warn (with non-color ⚠ symbol)
     assert.ok(gaugeSvgs[2].includes('tp-quota-arc-warn'))
-    assert.ok(gaugeSvgs[2].includes('tp-quota-pct-warn'))
+    assert.equal(gaugePcts[2].cls, 'tp-quota-val-warn')
+    assert.ok(gaugePcts[2].inner.includes('⚠'))
     assert.ok(gaugeSvgs[3].includes('tp-quota-arc-warn'))
-    assert.ok(gaugeSvgs[3].includes('tp-quota-pct-warn'))
+    assert.equal(gaugePcts[3].cls, 'tp-quota-val-warn')
 
-    // 95% and 100% -> crit
+    // 95% and 100% -> crit (with non-color ! symbol)
     assert.ok(gaugeSvgs[4].includes('tp-quota-arc-crit'))
-    assert.ok(gaugeSvgs[4].includes('tp-quota-pct-crit'))
-    assert.ok(gaugeSvgs[5].includes('100%'))
+    assert.equal(gaugePcts[4].cls, 'tp-quota-val-crit')
+    assert.ok(gaugePcts[4].inner.includes('!'))
+    assert.ok(gaugePcts[5].inner.includes('100%'))
     assert.ok(gaugeSvgs[5].includes('tp-quota-arc-crit'))
     assert.ok(gaugeSvgs[5].includes('stroke-dashoffset="0.00"'))
 
     // -25% -> clamped to 0%, no fill path
-    assert.ok(gaugeSvgs[6].includes('0%'))
-    assert.ok(gaugeSvgs[6].includes('tp-quota-pct-normal'))
+    assert.ok(gaugePcts[6].inner.includes('0%'))
+    assert.equal(gaugePcts[6].cls, 'tp-quota-val-normal')
     assert.ok(!gaugeSvgs[6].includes('tp-quota-arc-fill'))
 
     // 150% -> clamped to 100%, crit, dashoffset 0.00
-    assert.ok(gaugeSvgs[7].includes('100%'))
+    assert.ok(gaugePcts[7].inner.includes('100%'))
     assert.ok(gaugeSvgs[7].includes('tp-quota-arc-crit'))
     assert.ok(gaugeSvgs[7].includes('stroke-dashoffset="0.00"'))
 
     // NaN and Infinity -> clamped safely to 0% normal, no fill path
-    assert.ok(gaugeSvgs[8].includes('0%'))
-    assert.ok(gaugeSvgs[8].includes('tp-quota-pct-normal'))
+    assert.ok(gaugePcts[8].inner.includes('0%'))
+    assert.equal(gaugePcts[8].cls, 'tp-quota-val-normal')
     assert.ok(!gaugeSvgs[8].includes('tp-quota-arc-fill'))
-    assert.ok(gaugeSvgs[9].includes('0%'))
-    assert.ok(gaugeSvgs[9].includes('tp-quota-pct-normal'))
+    assert.ok(gaugePcts[9].inner.includes('0%'))
+    assert.equal(gaugePcts[9].cls, 'tp-quota-val-normal')
     assert.ok(!gaugeSvgs[9].includes('tp-quota-arc-fill'))
   })
 
@@ -5261,7 +5271,7 @@ describe('Background task tracking, working-state preservation, and compact UI s
     assert.ok(liveHtml.includes('pytest tests/e2e'))
     assert.ok(liveHtml.includes('docker compose build'))
     // Top-right TPS slot keeps normal tok/s (no "bg" badge)
-    assert.ok(liveHtml.includes('0 tok/s<span class="tp-expand-chevron">›</span>'))
+    assert.ok(liveHtml.includes('0 tok/s<span class="tp-expand-chevron" aria-hidden="true">›</span>'))
     assert.ok(!liveHtml.includes('3 bg'))
 
     const detailHtml = renderLiveAgentDetailHtml(card, getMessages('en'), now)
