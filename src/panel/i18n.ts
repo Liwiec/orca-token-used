@@ -52,6 +52,12 @@ export interface UiMessages {
   raceThinkBadge: string
   raceWaitBadge: string
   raceBlockedBadge: string
+  raceCarNumberLabel: (slot: number) => string
+  raceAaaStateShort: {
+    thinking: string
+    waiting: string
+    blocked: string
+  }
   sessionsGroupToday: string
   sessionsGroupEarlier: string
   statsTokenMixLabel: string
@@ -228,6 +234,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: '思考',
     raceWaitBadge: '待命',
     raceBlockedBadge: '阻擋',
+    raceCarNumberLabel: (slot) => `車號 ${slot}`,
+    raceAaaStateShort: {
+      thinking: '思考',
+      waiting: '待命',
+      blocked: '阻擋'
+    },
     sessionsGroupToday: '今天',
     sessionsGroupEarlier: '較早',
     statsTokenMixLabel: 'TOKEN 組成',
@@ -426,6 +438,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: '思考',
     raceWaitBadge: '待命',
     raceBlockedBadge: '阻挡',
+    raceCarNumberLabel: (slot) => `车号 ${slot}`,
+    raceAaaStateShort: {
+      thinking: '思考',
+      waiting: '待命',
+      blocked: '阻挡'
+    },
     sessionsGroupToday: '今天',
     sessionsGroupEarlier: '更早',
     statsTokenMixLabel: 'TOKEN 组成',
@@ -624,6 +642,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: 'THINK',
     raceWaitBadge: 'WAIT',
     raceBlockedBadge: 'BLOCK',
+    raceCarNumberLabel: (slot) => `Car #${slot}`,
+    raceAaaStateShort: {
+      thinking: 'THK',
+      waiting: 'WAIT',
+      blocked: 'BLK'
+    },
     sessionsGroupToday: 'TODAY',
     sessionsGroupEarlier: 'EARLIER',
     statsTokenMixLabel: 'TOKEN MIX',
@@ -822,6 +846,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: '思考',
     raceWaitBadge: '待機',
     raceBlockedBadge: '停止',
+    raceCarNumberLabel: (slot) => `車両 #${slot}`,
+    raceAaaStateShort: {
+      thinking: '思考',
+      waiting: '待機',
+      blocked: '停止'
+    },
     sessionsGroupToday: '今日',
     sessionsGroupEarlier: '以前',
     statsTokenMixLabel: 'トークン構成',
@@ -1020,6 +1050,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: '사고',
     raceWaitBadge: '대기',
     raceBlockedBadge: '차단',
+    raceCarNumberLabel: (slot) => `차량 #${slot}`,
+    raceAaaStateShort: {
+      thinking: '사고',
+      waiting: '대기',
+      blocked: '차단'
+    },
     sessionsGroupToday: '오늘',
     sessionsGroupEarlier: '이전',
     statsTokenMixLabel: '토큰 구성',
@@ -1218,6 +1254,12 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
     raceThinkBadge: 'MYSLÍ',
     raceWaitBadge: 'ČEKÁ',
     raceBlockedBadge: 'BLOK',
+    raceCarNumberLabel: (slot) => `Vůz #${slot}`,
+    raceAaaStateShort: {
+      thinking: 'MYSL',
+      waiting: 'ČEKÁ',
+      blocked: 'BLOK'
+    },
     sessionsGroupToday: 'DNES',
     sessionsGroupEarlier: 'DŘÍVE',
     statsTokenMixLabel: 'MIX TOKENŮ',

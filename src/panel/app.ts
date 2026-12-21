@@ -3,16 +3,19 @@ import {
   type ActiveRaceSnapshotEntry,
   buildActiveRaceSquads,
   buildFinishingSignature,
+  buildSlotSignature,
   type FinishingRacerEntry,
+  formatWingmanSubLabel,
   getBotToneIndex,
   type LiveBotFilter,
   matchesLiveBotFilter,
   normalizeBotName,
   reconcileFinishingRacers,
   renderBotPillHtml,
-  renderF1CarSvg,
+  renderCarBadgeHtml,
   renderSessionRaceTrackHtml,
-  resolveEffectiveLiveBotFilter
+  resolveEffectiveLiveBotFilter,
+  slotColorIndex
 } from './race'
 import {
   type AgentKind,
@@ -1216,12 +1219,20 @@ function renderLiveView(
   nowMs = Date.now(),
   liveBotFilter: LiveBotFilter = { kind: 'all' },
   pinnedTipSessionKey: string | null = null,
-  finishingEntries: readonly FinishingRacerEntry[] = []
+  finishingEntries: readonly FinishingRacerEntry[] = [],
+  slotBySessionKey?: ReadonlyMap<string, number>,
+  isAaa = false
 ): string {
   const { tokens, tps, agents, subagents = [] } = snap.live
   const todayTokens = snap.periods.all.day.tokens
 
-  const { squads, mascotByKey } = buildActiveRaceSquads(agents, subagents)
+  const finishingLeadKeys = finishingEntries.map((entry) => entry.squad.lead.sessionKey)
+  const { squads, mascotByKey, slotByKey } = buildActiveRaceSquads(
+    agents,
+    subagents,
+    slotBySessionKey,
+    finishingLeadKeys
+  )
   const effectiveBotFilter = resolveEffectiveLiveBotFilter(squads, liveBotFilter)
   const raceTrackHtml = renderSessionRaceTrackHtml(
     squads,
@@ -1231,15 +1242,21 @@ function renderLiveView(
     effectiveBotFilter,
     pinnedTipSessionKey,
     finishingEntries,
-    nowMs
+    nowMs,
+    slotByKey,
+    isAaa
   )
 
   const squadLeadByKey = new Map<string, string>()
+  const wingmanLabelByKey = new Map<string, string>()
   for (const sq of squads) {
+    const leadSlot = slotByKey.get(sq.lead.sessionKey) ?? 1
     squadLeadByKey.set(sq.lead.sessionKey, sq.lead.sessionKey)
-    for (const child of sq.subagents) {
+    const stableSubs = [...sq.subagents].sort((a, b) => a.sessionKey.localeCompare(b.sessionKey))
+    stableSubs.forEach((child, idx) => {
       squadLeadByKey.set(child.sessionKey, sq.lead.sessionKey)
-    }
+      wingmanLabelByKey.set(child.sessionKey, formatWingmanSubLabel(leadSlot, idx))
+    })
   }
 
   const liveCacheHit = computeCacheHitPercent(tokens)
@@ -1283,10 +1300,11 @@ function renderLiveView(
     const color = AGENT_COLORS[a.agent]
     const providerModel = `${a.providerLabel} · ${a.modelLabel}`
     const projWt = formatProjectWorktreeLabel(a.projectName, a.workspaceName)
-    const mascot = mascotByKey.get(a.sessionKey)
     const botName = normalizeBotName(a.botName)
     const botTone = botName ? getBotToneIndex(botName) : null
-    const botPillHtml = botName ? renderBotPillHtml(botName) : ''
+    const botInlineHtml = botName
+      ? `<span class="tp-live-bot-name" title="${escapeHtml(botName)}">${escapeHtml(botName)}</span>`
+      : ''
     const provBadgeHtml = renderProvenanceBadgeHtml(
       a.provenanceBucket,
       a.provenanceClient,
@@ -1295,6 +1313,14 @@ function renderLiveView(
     )
     const squadLeadKey = squadLeadByKey.get(a.sessionKey) ?? a.sessionKey
     const isThinking = a.state === 'working' && a.liveOutRate <= 0
+    const activeSlot =
+      a.state !== 'done'
+        ? (slotByKey.get(a.sessionKey) ?? slotByKey.get(squadLeadKey) ?? null)
+        : null
+    const slotStylePart =
+      activeSlot !== null
+        ? `;--tp-slot-color:var(--tp-car-${slotColorIndex(activeSlot)});--tp-slot-fg:var(--tp-car-${slotColorIndex(activeSlot)}-fg)`
+        : ''
     const railColor = isThinking
       ? 'var(--tp-antigravity)'
       : a.state === 'working'
@@ -1309,9 +1335,28 @@ function renderLiveView(
       : a.state === 'working'
         ? 'var(--tp-status-working)'
         : 'var(--tp-muted)'
-    const avatarHtml = mascot
-      ? `<span class="tp-racer-avatar${nested ? ' tp-racer-avatar-sub' : ''}" aria-hidden="true">${renderF1CarSvg(mascot, 'tp-racer-avatar-svg', { agent: a.agent, small: true })}</span>`
-      : ''
+    const wingLabel = nested ? wingmanLabelByKey.get(a.sessionKey) : undefined
+    const leadBadgeHtml =
+      a.state === 'done'
+        ? `${nested ? '<span class="tp-subagent-marker" aria-hidden="true">↳</span>' : ''}${renderCarBadgeHtml({ slot: 0, variant: 'done' })}`
+        : wingLabel && activeSlot !== null
+          ? renderCarBadgeHtml({ slot: activeSlot, variant: 'wing', wingLabel })
+          : activeSlot !== null
+            ? renderCarBadgeHtml({
+                slot: activeSlot,
+                variant: 'list',
+                state: isThinking
+                  ? 'thinking'
+                  : a.state === 'blocked'
+                    ? 'blocked'
+                    : a.state === 'waiting'
+                      ? 'waiting'
+                      : 'working',
+                msg
+              })
+            : nested
+              ? '<span class="tp-subagent-marker" aria-hidden="true">↳</span>'
+              : ''
     const cacheHit = computeCacheHitPercent(a.tokens)
     const cacheHtml =
       cacheHit !== null && a.tokens.total >= 5000
@@ -1328,7 +1373,7 @@ function renderLiveView(
       .join('<span class="tp-meta-sep" aria-hidden="true">·</span>')
     const metaParts = [
       `<span class="tp-agent-inline tp-agent-txt-${a.agent}">${escapeHtml(msg.agentNames[a.agent])}</span>`,
-      botPillHtml,
+      botInlineHtml,
       provBadgeHtml,
       `<span class="tp-model-inline-txt" title="${escapeHtml(providerModel)}">${escapeHtml(a.modelLabel)}</span>`,
       reasoningBadgeHtml(a.reasoningLevels, msg)
@@ -1337,18 +1382,19 @@ function renderLiveView(
     return `
       <div
         class="tp-item-card tp-live-card-clickable tp-row-state-${a.state}${isThinking ? ' tp-row-thinking' : ''}${nested ? ' tp-subagent-card' : ''}${botTone !== null ? ` tp-bot-tone-${botTone}` : ''}"
-        style="--tp-rail:${railColor}"
+        style="--tp-rail:${railColor}${slotStylePart}"
         role="button"
         tabindex="0"
         data-live-agent-key="${escapeHtml(a.sessionKey)}"
         data-squad-key="${escapeHtml(squadLeadKey)}"
+        ${activeSlot !== null ? `data-car-slot="${activeSlot}"` : ''}
         data-bot-kind="${botName ? 'bot' : 'manual'}"
         data-bot="${escapeHtml(botName ?? '')}"
-        aria-label="${escapeHtml(`${nested ? `${msg.subagentsHeader} · ` : ''}${botName ? `${botName} · ` : ''}${msg.agentNames[a.agent]} · ${a.title}`)}"
+        aria-label="${escapeHtml(`${activeSlot !== null ? `${msg.raceCarNumberLabel(activeSlot)} · ` : ''}${nested ? `${msg.subagentsHeader} · ` : ''}${botName ? `${botName} · ` : ''}${msg.agentNames[a.agent]} · ${a.title}`)}"
       >
         <div class="tp-live-row-l1">
           <div class="tp-live-title-wrap">
-            ${nested ? '<span class="tp-subagent-marker" aria-hidden="true">↳</span>' : ''}
+            ${leadBadgeHtml}
             ${aaaLiveStateHtml}
             <div class="tp-session-title tp-title-${a.state}" title="${escapeHtml(a.title)}">${escapeHtml(a.title)}</div>
           </div>
@@ -1361,8 +1407,7 @@ function renderLiveView(
         </div>
         <div class="tp-live-row-l2">
           <div class="tp-meta-inline">
-            <i class="tp-agent-dot" style="background:${color}" aria-hidden="true"></i>
-            ${avatarHtml}
+            ${providerLogoHtml(a.providerLabel, a.agent)}
             ${metaParts.join('<span class="tp-meta-sep" aria-hidden="true">·</span>')}
           </div>
           <div class="tp-meta-right">
@@ -2708,6 +2753,7 @@ export function renderDashboardShellHtml(params: {
   liveBotFilter?: LiveBotFilter
   pinnedTipSessionKey?: string | null
   finishingEntries?: readonly FinishingRacerEntry[]
+  slotBySessionKey?: ReadonlyMap<string, number>
   isRefreshing?: boolean
   isRefreshingQuotas?: boolean
   isSyncingPricing?: boolean
@@ -2732,6 +2778,7 @@ export function renderDashboardShellHtml(params: {
     liveBotFilter = { kind: 'all' },
     pinnedTipSessionKey = null,
     finishingEntries = [],
+    slotBySessionKey,
     isRefreshing = false,
     isRefreshingQuotas = false,
     isSyncingPricing = false,
@@ -2815,7 +2862,9 @@ export function renderDashboardShellHtml(params: {
           nowMs,
           liveBotFilter,
           pinnedTipSessionKey,
-          finishingEntries
+          finishingEntries,
+          slotBySessionKey,
+          normalizePanelTheme(theme) === 'aaa'
         )
       }
     } else if (tab === 'sessions') {
@@ -3158,6 +3207,7 @@ export interface PanelRenderSignatureInput {
   liveBotFilter: LiveBotFilter
   pinnedTipSessionKey: string | null
   finishingSig?: string
+  slotSig?: string
   isRefreshing: boolean
   isRefreshingQuotas: boolean
   isSyncingPricing: boolean
@@ -3205,6 +3255,7 @@ export function computePanelRenderSignature(input: PanelRenderSignatureInput): s
     botFilterSig,
     input.pinnedTipSessionKey,
     input.finishingSig ?? '',
+    input.slotSig ?? '',
     input.isRefreshing,
     input.isRefreshingQuotas,
     input.isSyncingPricing,
@@ -3240,6 +3291,7 @@ export function initBrowserPanel(): void {
   let liveDetailAgent: LiveAgentCard | null = null
   let activeBotFilter: LiveBotFilter = { kind: 'all' }
   let hoveredSpotlight: HoverSpotlight | null = null
+  let hoveredSpotlightSource: 'runner' | 'row' | 'bot' | null = null
   let lastPointerPos: { x: number; y: number } | null = null
   let restoringFocus = false
   let liveDetailGeneratedAt = 0
@@ -3249,6 +3301,7 @@ export function initBrowserPanel(): void {
   let finishAnimTimer: ReturnType<typeof setTimeout> | null = null
   let prevRaceActive = new Map<string, ActiveRaceSnapshotEntry>()
   let finishingRacers = new Map<string, FinishingRacerEntry>()
+  let slotBySessionKey = new Map<string, number>()
   let localeSyncInFlight = false
   let livePollInFlight = false
   let collapsedGroups: Record<string, boolean> = {}
@@ -3334,16 +3387,21 @@ export function initBrowserPanel(): void {
     if (!nextSnap) {
       prevRaceActive = new Map()
       finishingRacers = new Map()
+      slotBySessionKey = new Map()
       return
     }
-    const { squads, mascotByKey } = buildActiveRaceSquads(
+    const { squads, mascotByKey, slotByKey } = buildActiveRaceSquads(
       nextSnap.live.agents,
-      nextSnap.live.subagents ?? []
+      nextSnap.live.subagents ?? [],
+      slotBySessionKey,
+      finishingRacers.keys()
     )
     const result = reconcileFinishingRacers({
       prevActive: prevRaceActive,
       nextSquads: squads,
       nextMascotByKey: mascotByKey,
+      nextSlotByKey: slotByKey,
+      prevSlots: slotBySessionKey,
       nextAllAgents: [...nextSnap.live.agents, ...(nextSnap.live.subagents ?? [])],
       disabledAgents: nextSnap.disabledAgents,
       existingFinishing: finishingRacers,
@@ -3353,6 +3411,7 @@ export function initBrowserPanel(): void {
     })
     prevRaceActive = result.nextActive
     finishingRacers = result.finishing
+    slotBySessionKey = result.nextSlots
     if (
       result.nextTransitionDelayMs !== null &&
       currentTab === 'live' &&
@@ -3791,17 +3850,95 @@ export function initBrowserPanel(): void {
     return el.dataset.liveAgentKey === spot.sessionKey || el.dataset.squadKey === spot.sessionKey
   }
 
+  function resolveSpotlightSourceFromElement(
+    el: HTMLElement | null
+  ): 'runner' | 'row' | 'bot' | null {
+    if (!el || typeof el.closest !== 'function') return null
+    if (el.closest('[data-bot-filter-kind]')) return 'bot'
+    if (el.closest('[data-race-agent-key]')) return 'runner'
+    if (el.closest('[data-live-agent-key]')) return 'row'
+    return null
+  }
+
+  function updateRaceTipPortal(spot: HoverSpotlight | null): void {
+    if (!appRoot) return
+    const portal = appRoot.querySelector<HTMLElement>('[data-race-tip-portal]')
+    if (!portal) return
+
+    if (!spot || spot.kind !== 'session' || currentTab !== 'live' || selectedLiveAgentKey) {
+      portal.classList.remove('tp-race-tip-visible', 'tp-race-tip-below', 'tp-race-tip-left', 'tp-race-tip-right')
+      portal.setAttribute('aria-hidden', 'true')
+      return
+    }
+
+    const runners = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-race-agent-key]'))
+    const runner = runners.find((el) => el.dataset.raceAgentKey === spot.sessionKey) ?? null
+    const tipSrc = runner?.querySelector<HTMLElement>('.tp-race-tip-src') ?? null
+    if (!runner || !tipSrc) {
+      portal.classList.remove('tp-race-tip-visible')
+      portal.setAttribute('aria-hidden', 'true')
+      return
+    }
+
+    portal.innerHTML = tipSrc.innerHTML
+    const wrap = appRoot.querySelector<HTMLElement>('[data-race-stage-wrap]')
+    const stage = appRoot.querySelector<HTMLElement>('[data-race-stage]')
+    const laneIdx = Number(runner.dataset.laneIndex ?? 0)
+    const pct = Number(runner.dataset.pct ?? 50)
+
+    portal.classList.remove('tp-race-tip-left', 'tp-race-tip-right', 'tp-race-tip-below')
+    if (wrap && typeof wrap.getBoundingClientRect === 'function' && typeof runner.getBoundingClientRect === 'function') {
+      const wrapRect = wrap.getBoundingClientRect()
+      const btnRect = runner.getBoundingClientRect()
+      const stageRect = stage && typeof stage.getBoundingClientRect === 'function' ? stage.getBoundingClientRect() : wrapRect
+      if (wrapRect.width > 0 && btnRect.width > 0) {
+        // If runner is scrolled completely outside the scrollable stage viewport, keep portal hidden without hijacking scroll
+        if (btnRect.bottom < stageRect.top + 2 || btnRect.top > stageRect.bottom - 2) {
+          portal.classList.remove('tp-race-tip-visible')
+          portal.setAttribute('aria-hidden', 'true')
+          return
+        }
+        const tipWidth = Math.min(240, Math.max(150, portal.offsetWidth || 200))
+        const tipHeight = Math.max(44, portal.offsetHeight || 52)
+        const centerX = btnRect.left - wrapRect.left + btnRect.width / 2
+        const leftPx = Math.max(6, Math.min(wrapRect.width - tipWidth - 6, centerX - tipWidth / 2))
+        const placeBelow = laneIdx <= 1 || (btnRect.top - wrapRect.top) < tipHeight + 8
+        const topPx = placeBelow
+          ? btnRect.bottom - wrapRect.top + 6
+          : Math.max(4, btnRect.top - wrapRect.top - tipHeight - 6)
+        portal.style.left = `${Math.round(leftPx)}px`
+        portal.style.top = `${Math.round(topPx)}px`
+        portal.style.right = 'auto'
+        portal.style.bottom = 'auto'
+        portal.style.transform = 'none'
+        portal.classList.toggle('tp-race-tip-below', placeBelow)
+      } else {
+        portal.classList.toggle('tp-race-tip-left', pct <= 36)
+        portal.classList.toggle('tp-race-tip-right', pct >= 64)
+        portal.classList.toggle('tp-race-tip-below', laneIdx <= 1)
+      }
+    } else {
+      portal.classList.toggle('tp-race-tip-left', pct <= 36)
+      portal.classList.toggle('tp-race-tip-right', pct >= 64)
+      portal.classList.toggle('tp-race-tip-below', laneIdx <= 1)
+    }
+
+    portal.classList.add('tp-race-tip-visible')
+    portal.setAttribute('aria-hidden', 'false')
+  }
+
   function applySpotlightDom(): void {
     if (!appRoot) return
     const runners = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-race-agent-key]'))
     const cards = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-live-agent-key]'))
     if (!hoveredSpotlight || currentTab !== 'live' || selectedLiveAgentKey) {
       for (const el of runners) {
-        el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match')
+        el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match', 'tp-spotlight-from-row')
       }
       for (const el of cards) {
         el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match')
       }
+      updateRaceTipPortal(null)
       return
     }
 
@@ -3824,18 +3961,22 @@ export function initBrowserPanel(): void {
 
     if (!anyMatch) {
       hoveredSpotlight = null
+      hoveredSpotlightSource = null
       for (const el of runners) {
-        el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match')
+        el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match', 'tp-spotlight-from-row')
       }
       for (const el of cards) {
         el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match')
       }
+      updateRaceTipPortal(null)
       return
     }
 
+    const fromRow = hoveredSpotlightSource === 'row'
     for (const el of runners) {
       const hit = matchesSpotlightRunner(el, spot)
       el.classList.toggle('tp-spotlight-match', hit)
+      el.classList.toggle('tp-spotlight-from-row', hit && fromRow)
       el.classList.toggle('tp-spotlight-dim', !hit)
     }
     for (const el of cards) {
@@ -3843,6 +3984,7 @@ export function initBrowserPanel(): void {
       el.classList.toggle('tp-spotlight-match', hit)
       el.classList.toggle('tp-spotlight-dim', !hit)
     }
+    updateRaceTipPortal(spot)
   }
 
   function resolveSpotlightFromElement(el: HTMLElement | null): HoverSpotlight | null {
@@ -3882,6 +4024,7 @@ export function initBrowserPanel(): void {
     const renderNowMs = Date.now()
     const activeFinishingList = Array.from(finishingRacers.values())
     const finishingSig = buildFinishingSignature(activeFinishingList, renderNowMs)
+    const slotSig = buildSlotSignature(slotBySessionKey)
 
     const nextRenderSignature = computePanelRenderSignature({
       snap: snapshot,
@@ -3901,6 +4044,7 @@ export function initBrowserPanel(): void {
       liveBotFilter: activeBotFilter,
       pinnedTipSessionKey,
       finishingSig,
+      slotSig,
       isRefreshing,
       isRefreshingQuotas,
       isSyncingPricing,
@@ -3913,6 +4057,9 @@ export function initBrowserPanel(): void {
       return
     }
     lastRenderSignature = nextRenderSignature
+
+    const prevRaceStageScrollTop =
+      appRoot!.querySelector<HTMLElement>('[data-race-stage]')?.scrollTop ?? 0
 
     appRoot!.innerHTML = renderDashboardShellHtml({
       snap: snapshot,
@@ -3931,6 +4078,7 @@ export function initBrowserPanel(): void {
       liveBotFilter: activeBotFilter,
       pinnedTipSessionKey,
       finishingEntries: activeFinishingList,
+      slotBySessionKey,
       isRefreshing,
       isRefreshingQuotas,
       isSyncingPricing,
@@ -3938,6 +4086,13 @@ export function initBrowserPanel(): void {
       collapsedGroups,
       nowMs: renderNowMs
     })
+
+    if (prevRaceStageScrollTop > 0) {
+      const nextRaceStage = appRoot!.querySelector<HTMLElement>('[data-race-stage]')
+      if (nextRaceStage) {
+        nextRaceStage.scrollTop = prevRaceStageScrollTop
+      }
+    }
 
     let restoredFocusEl: HTMLElement | null = null
     restoringFocus = true
@@ -4443,17 +4598,23 @@ export function initBrowserPanel(): void {
   })
 
   appRoot.addEventListener('mouseover', (ev) => {
-    const next = resolveSpotlightFromElement(ev.target as HTMLElement | null)
-    if (!sameSpotlight(hoveredSpotlight, next)) {
+    const target = ev.target as HTMLElement | null
+    const next = resolveSpotlightFromElement(target)
+    const nextSource = next ? resolveSpotlightSourceFromElement(target) : null
+    if (!sameSpotlight(hoveredSpotlight, next) || hoveredSpotlightSource !== nextSource) {
       hoveredSpotlight = next
+      hoveredSpotlightSource = nextSource
       applySpotlightDom()
     }
   })
 
   appRoot.addEventListener('mouseout', (ev) => {
-    const next = resolveSpotlightFromElement(ev.relatedTarget as HTMLElement | null)
-    if (!sameSpotlight(hoveredSpotlight, next)) {
+    const related = ev.relatedTarget as HTMLElement | null
+    const next = resolveSpotlightFromElement(related)
+    const nextSource = next ? resolveSpotlightSourceFromElement(related) : null
+    if (!sameSpotlight(hoveredSpotlight, next) || hoveredSpotlightSource !== nextSource) {
       hoveredSpotlight = next
+      hoveredSpotlightSource = nextSource
       applySpotlightDom()
     }
   })
@@ -4462,6 +4623,7 @@ export function initBrowserPanel(): void {
     lastPointerPos = null
     if (hoveredSpotlight !== null) {
       hoveredSpotlight = null
+      hoveredSpotlightSource = null
       applySpotlightDom()
     }
   })
@@ -4470,27 +4632,47 @@ export function initBrowserPanel(): void {
     lastPointerPos = null
     if (hoveredSpotlight !== null) {
       hoveredSpotlight = null
+      hoveredSpotlightSource = null
       applySpotlightDom()
     }
   })
 
   appRoot.addEventListener('focusin', (ev) => {
     if (restoringFocus) return
-    const next = resolveSpotlightFromElement(ev.target as HTMLElement | null)
-    if (!sameSpotlight(hoveredSpotlight, next)) {
+    const target = ev.target as HTMLElement | null
+    const next = resolveSpotlightFromElement(target)
+    const nextSource = next ? resolveSpotlightSourceFromElement(target) : null
+    if (!sameSpotlight(hoveredSpotlight, next) || hoveredSpotlightSource !== nextSource) {
       hoveredSpotlight = next
+      hoveredSpotlightSource = nextSource
       applySpotlightDom()
     }
   })
 
   appRoot.addEventListener('focusout', (ev) => {
     if (restoringFocus) return
-    const next = resolveSpotlightFromElement(ev.relatedTarget as HTMLElement | null)
-    if (!sameSpotlight(hoveredSpotlight, next)) {
+    const related = ev.relatedTarget as HTMLElement | null
+    const next = resolveSpotlightFromElement(related)
+    const nextSource = next ? resolveSpotlightSourceFromElement(related) : null
+    if (!sameSpotlight(hoveredSpotlight, next) || hoveredSpotlightSource !== nextSource) {
       hoveredSpotlight = next
+      hoveredSpotlightSource = nextSource
       applySpotlightDom()
     }
   })
+
+  appRoot.addEventListener(
+    'scroll',
+    (ev) => {
+      const target = ev.target as HTMLElement | null
+      if (target && typeof target.matches === 'function' && target.matches('[data-race-stage]')) {
+        if (hoveredSpotlight?.kind === 'session') {
+          updateRaceTipPortal(hoveredSpotlight)
+        }
+      }
+    },
+    true
+  )
 
   const blurActiveInApp = (): void => {
     const active = document.activeElement as HTMLElement | null

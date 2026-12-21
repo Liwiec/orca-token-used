@@ -164,8 +164,10 @@ describe('UI Redesign v2: F1 Top-Down Race Track & 4-Phase Checkered Finish Stat
     }
 
     const carSvg = renderF1CarSvg(mascotByKey.get('claude:lead-1')!, 'tp-race-mascot', { agent: 'claude' })
-    assert.ok(carSvg.includes('viewBox="0 0 40 20"'))
+    assert.ok(carSvg.includes('viewBox="0 0 36 18"'))
     assert.ok(carSvg.includes('tp-f1-car-svg'))
+    assert.ok(carSvg.includes('tp-f1-axle'))
+    assert.ok(carSvg.includes('tp-f1-tire-hl'))
 
     const html = renderSessionRaceTrackHtml(
       squads,
@@ -182,10 +184,11 @@ describe('UI Redesign v2: F1 Top-Down Race Track & 4-Phase Checkered Finish Stat
     assert.equal((html.match(/class="tp-race-duckling"/g) ?? []).length, 3, 'Must cap visible F1 wingmen at 3')
     assert.ok(html.includes('class="tp-race-more"'))
     assert.ok(html.includes('+1</span>'))
-    assert.ok(html.includes('tp-race-think-ring'), 'Thinking racer must show pulsing halo')
-    assert.ok(html.includes('tp-race-emote-thinking'))
-    assert.ok(html.includes('tp-race-emote-waiting'))
-    assert.ok(html.includes('tp-race-emote-blocked'))
+    assert.ok(!html.includes('tp-race-think-ring'), 'Legacy pulsing think ring must be removed')
+    assert.ok(!html.includes('tp-race-emote'), 'Legacy floating emote bubbles must be removed')
+    assert.ok(html.includes('tp-car-badge-state-thinking'))
+    assert.ok(html.includes('tp-car-badge-state-waiting'))
+    assert.ok(html.includes('tp-car-badge-state-blocked'))
     assert.ok(html.includes('tp-race-crown-svg'))
     assert.ok(html.includes('class="tp-race-ruler"'))
     assert.ok(html.indexOf('class="tp-race-stage"') < html.indexOf('class="tp-race-ruler"'), 'Ruler must render below track stage')
@@ -199,6 +202,7 @@ describe('UI Redesign v2: F1 Top-Down Race Track & 4-Phase Checkered Finish Stat
     const entry: FinishingRacerEntry = {
       squad: squads[0],
       mascot: mascotByKey.get('claude:fin-1')!,
+      slot: 1,
       startPct: 74,
       laneIndex: 0,
       startedAtMs: startMs,
@@ -297,7 +301,8 @@ describe('UI Redesign v2: F1 Top-Down Race Track & 4-Phase Checkered Finish Stat
     assert.ok(flashHtml.includes('tp-race-phase-flash'))
     assert.ok(flashHtml.includes('tp-race-finish-flash'))
     assert.equal((flashHtml.match(/class="tp-race-spark"/g) ?? []).length, 5)
-    assert.ok(flashHtml.includes('tp-race-emote-done'))
+    assert.ok(flashHtml.includes('tp-car-badge-done-track'))
+    assert.ok(flashHtml.includes('DONE'))
 
     // buildFinishingSignature changes across phase transitions
     const sigBoost = buildFinishingSignature(Array.from(rec1.finishing.values()), t0 + 1100)

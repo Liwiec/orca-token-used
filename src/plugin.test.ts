@@ -4506,7 +4506,9 @@ test('renderDashboardShellHtml renders shared session race track only for active
   assert.ok(html.includes('data-race-agent-key="antigravity:s1"'))
   assert.ok(html.includes('data-race-agent-key="antigravity:s2"'))
   assert.ok(!html.includes('data-race-agent-key="antigravity:s3"'))
-  assert.ok(html.includes('class="tp-racer-avatar"'))
+  assert.ok(html.includes('tp-car-badge-list'))
+  assert.ok(html.includes('tp-car-badge-done'))
+  assert.ok(!html.includes('class="tp-racer-avatar"'))
   assert.ok(!html.includes('<script>alert(1)</script>'))
 
   // When working agents are all at 0 tok/s (thinking), do not crown a 0 tok/s leader
@@ -4759,7 +4761,8 @@ test('Live Race groups parent + active subagents into family duckling squad trai
   assert.equal((html.match(/class="tp-race-duckling"/g) ?? []).length, 3)
   assert.ok(html.includes('class="tp-race-more"'))
   assert.ok(html.includes('+1</span>'))
-  assert.ok(html.includes('tp-racer-avatar-sub'))
+  assert.ok(html.includes('tp-car-badge-wing'))
+  assert.ok(html.includes('↳ 1·a'))
   assert.ok(html.includes('(+4)'))
 })
 
@@ -7521,15 +7524,11 @@ describe('Live Race Orcabot Attribution & Style A1 v2 Regressions', () => {
       'Parallel worktrees owned by the same Orcabot must keep distinct animal mascots'
     )
 
-    const toneA = getBotToneIndex('插件开发者')
     const withBotsHtml = renderDashboardShellHtml({ snap, tab: 'live', scope: 'all', locale: 'en', nowMs: now })
     assert.ok(withBotsHtml.includes('tp-bot-filter-strip'))
-    assert.ok(withBotsHtml.includes(`tp-bot-pill tp-bot-tone-${toneA} tp-bot-pill-xs`), 'Leader readout must include Orcabot pill')
-    assert.equal(
-      (withBotsHtml.match(new RegExp(`tp-race-bot-pin tp-bot-tone-${toneA}`, 'g')) ?? []).length,
-      2,
-      'Both parallel worktrees of the same Orcabot must share the deterministic track pin tone'
-    )
+    assert.ok(withBotsHtml.includes('class="tp-race-leader-bot">插件开发者</span>'), 'Leader readout must include neutral Orcabot name')
+    assert.ok(!withBotsHtml.includes('tp-race-bot-pin'), 'Legacy rainbow bot pins under track cars must be removed')
+    assert.ok(withBotsHtml.includes('tp-bot-mark-neutral'), 'Filter strip must use neutral marks instead of rainbow dots')
     assert.ok(withBotsHtml.includes('data-bot-filter-kind="all"'))
     assert.ok(withBotsHtml.includes('data-bot-filter-kind="bot" data-bot-filter="插件开发者"'))
     assert.ok(withBotsHtml.includes('<span class="tp-bot-chip-name">插件开发者</span><span class="tp-bot-chip-count">2</span>'))
@@ -7571,10 +7570,9 @@ describe('Live Race Orcabot Attribution & Style A1 v2 Regressions', () => {
     assert.ok(xssHtml.includes('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;'))
     assert.ok(!xssHtml.includes('data-bot-filter-kind="manual"'), 'Manual chip must be omitted when all active sessions belong to bots')
 
-    // 5) Round 2 UI fixes: .tp-race-runner carries tp-bot-tone-N (I-10), narrow-sidebar <=36/>=64 tooltip alignment (I-12),
-    //    pinnedTipSessionKey adds tp-race-tip-instant (I-4), and done-parent active subagent promotes under filter (I-11)
-    const xssTone = getBotToneIndex(xssBot)
-    assert.ok(xssHtml.includes(`class="tp-race-runner tp-race-train tp-race-sprinting tp-bot-tone-${xssTone}"`))
+    // 5) Scheme A UI contracts: clean runner classes without rainbow bot tones, tooltip portal mounted outside stage,
+    //    pinnedTipSessionKey adds tp-race-tip-instant + alignment classes, and done-parent active subagent promotes under filter (I-11)
+    assert.ok(xssHtml.includes('class="tp-race-runner tp-race-train tp-race-sprinting tp-race-flip-badge"'))
     const pinnedHtml = renderDashboardShellHtml({
       snap,
       tab: 'live',
@@ -7584,11 +7582,19 @@ describe('Live Race Orcabot Attribution & Style A1 v2 Regressions', () => {
       nowMs: now
     })
     assert.ok(pinnedHtml.includes('tp-race-tip-instant'))
+    assert.ok(pinnedHtml.includes('tp-race-tip-portal'))
     assert.ok(pinnedHtml.includes('tp-race-tip-right'), 'Right-side runner at >=64% must use tp-race-tip-right')
 
     const leftRunner = makeLive('claude:left-bot', 'Slow left runner', 1, 'LeftBot', 'wt-l')
     snap.live.agents = [leftRunner]
-    const leftHtml = renderDashboardShellHtml({ snap, tab: 'live', scope: 'all', locale: 'en', nowMs: now })
+    const leftHtml = renderDashboardShellHtml({
+      snap,
+      tab: 'live',
+      scope: 'all',
+      locale: 'en',
+      pinnedTipSessionKey: 'claude:left-bot',
+      nowMs: now
+    })
     assert.ok(leftHtml.includes('tp-race-tip-left'), 'Runner at <=36% must use tp-race-tip-left')
 
     // I-11: done parent with null botName + active child subagent with ChildBot -> filtering by ChildBot promotes child
