@@ -2,6 +2,20 @@
 
 All notable changes to Token Pulse are documented in this file.
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- **v2 Apple Liquid Glass Light & Dark themes (`glass-light` / `glass-dark`)**: Added dual-mode optical light-field canvases with sculpted translucent surfaces, specular top/edge highlights, and full WCAG 2.2 AA contrast tokens across **Live**, **Sessions**, **Stats**, **Quotas**, and **Live I/O** detail views (#53).
+- **Unified 5-theme header menu & legacy setting migration**: Expanded the header theme dropdown (`PanelTheme`) to 5 explicit options — **Follow Orca**, **Liquid Glass · Light**, **Liquid Glass · Dark**, **Terminal**, and **Low-Vision 3A** — persisted via `storage:own` (`tp.theme.v1`) with backward-compatible `'glass' -> 'glass-dark'` migration in both worker storage and legacy `localStorage` (#53).
+- **Floating 4-Tab water-drop capsule & Chromium edge-only refraction**: Styled the 4-tab navigation in Liquid Glass modes as a floating translucent pill with an elastic spring-animated active thumb (`rAF` reflow guard) and a Chromium edge-only SVG refraction filter (`#lg-edge-refract`) while gating race tooltip `backdrop-filter` on visible state (#53).
+- **Frosted ice-groove F1 Live Race track & 8 high-contrast racing cars**: Added an ice-groove translucent F1 track surface with 8 calibrated high-contrast car colors tuned for both Liquid Glass Light and Liquid Glass Dark backgrounds (#53).
+- **6-locale i18n, accessibility fallbacks & test coverage**: Localized all 5 theme labels and descriptions across `zh-TW`, `zh-CN`, `en`, `ja`, `ko`, and `cs`, added `prefers-reduced-motion` animation cascade and `forced-colors` border fallbacks, and added `src/apple-liquid-glass.test.ts` (bringing the suite to 228 tests) (#53).
+
+### Notes
+
+- **Rollback note**: No manifest capabilities (still 6) or settings changed in `v0.4.0`; rolling back is a clean `git revert`.
+
 ## [0.3.4] - 2026-12-21
 
 ### Changed
