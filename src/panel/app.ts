@@ -67,11 +67,64 @@ import {
 import { PROVIDER_LOGO_DATA } from './provider-logos'
 
 export type { PanelTheme }
-export const PANEL_THEMES: readonly PanelTheme[] = ['orca', 'terminal', 'aaa']
+export const PANEL_THEMES: readonly PanelTheme[] = [
+  'orca',
+  'glass-light',
+  'glass-dark',
+  'terminal',
+  'aaa'
+]
 export const THEME_STORAGE_KEY = 'tp.theme'
 
+export function parsePanelTheme(value: unknown): PanelTheme | null {
+  if (
+    value === 'orca' ||
+    value === 'glass-light' ||
+    value === 'glass-dark' ||
+    value === 'terminal' ||
+    value === 'aaa'
+  ) {
+    return value
+  }
+  if (value === 'glass') return 'glass-dark'
+  return null
+}
+
 export function normalizePanelTheme(value: unknown): PanelTheme {
-  return value === 'terminal' || value === 'aaa' || value === 'orca' ? value : 'orca'
+  return parsePanelTheme(value) ?? 'orca'
+}
+
+export function isLiquidGlassTheme(theme: PanelTheme): boolean {
+  return theme === 'glass-light' || theme === 'glass-dark'
+}
+
+export function detectChromiumSvgBackdropSupport(
+  userAgent?: string,
+  cssSupports?: (prop: string, value: string) => boolean
+): boolean {
+  const ua =
+    typeof userAgent === 'string'
+      ? userAgent
+      : typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string'
+        ? navigator.userAgent
+        : ''
+  const isChromium = /Chrome\/|Chromium\/|Edg\/|Electron\//.test(ua) && !/Firefox\/|OPR\//.test(ua)
+  const isSafariOnly = /Safari\//.test(ua) && !isChromium
+  if (!isChromium || isSafariOnly) return false
+  const supportsFn =
+    cssSupports ??
+    (typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+      ? (p: string, v: string) => CSS.supports(p, v)
+      : null)
+  if (!supportsFn) return false
+  try {
+    return (
+      supportsFn('backdrop-filter', 'blur(2px)') &&
+      supportsFn('backdrop-filter', 'url(#lg-edge-refract)')
+    )
+  } catch {
+    return false
+  }
 }
 
 export function readStoredPanelTheme(): PanelTheme {
@@ -87,12 +140,19 @@ export function applyPanelThemeToDocument(theme: PanelTheme): void {
   if (typeof document === 'undefined' || !document.documentElement) return
   const rootEl = document.documentElement as HTMLElement & {
     dataset?: DOMStringMap
+    classList?: DOMTokenList
     setAttribute?: (name: string, value: string) => void
   }
   if (rootEl.dataset) {
     rootEl.dataset.tpTheme = theme
   } else if (typeof rootEl.setAttribute === 'function') {
     rootEl.setAttribute('data-tp-theme', theme)
+  }
+  if (rootEl.classList && typeof rootEl.classList.toggle === 'function') {
+    rootEl.classList.toggle(
+      'tp-chromium-refract',
+      isLiquidGlassTheme(theme) && detectChromiumSvgBackdropSupport()
+    )
   }
 }
 
@@ -141,6 +201,8 @@ const BRAND_EMBLEM_SVG = `<svg viewBox="0 0 24 24" fill="none"><path class="tp-w
 
 const THEME_TRIGGER_ICONS_SVG: Record<PanelTheme, string> = {
   orca: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>`,
+  'glass-light': `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c-3.8 4.9-6.5 8.1-6.5 11.3a6.5 6.5 0 0 0 13 0c0-3.2-2.7-6.4-6.5-11.3z"/><path d="M9.6 15.6a2.7 2.7 0 0 0 3.2 1.8" stroke-width="1.8"/></svg>`,
+  'glass-dark': `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c-3.8 4.9-6.5 8.1-6.5 11.3a6.5 6.5 0 0 0 13 0c0-3.2-2.7-6.4-6.5-11.3z" fill="currentColor" fill-opacity="0.24"/><path d="M12 3.2c-3.8 4.9-6.5 8.1-6.5 11.3a6.5 6.5 0 0 0 13 0c0-3.2-2.7-6.4-6.5-11.3z"/><path d="M9.6 15.6a2.7 2.7 0 0 0 3.2 1.8" stroke-width="1.8"/></svg>`,
   terminal: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
   aaa: `<svg class="tp-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`
 }
@@ -2965,8 +3027,10 @@ export function renderDashboardShellHtml(params: {
       </div>
     </header>
 
-    <div class="tp-nav-sticky">
+    <div class="tp-nav-sticky" data-glass-nav="1">
+      <span class="tp-nav-refract-edge" aria-hidden="true"></span>
       <nav class="tp-nav" role="tablist">
+        <span class="tp-tab-thumb" data-tab-thumb="1" aria-hidden="true"></span>
         ${navButtonsHtml}
       </nav>
     </div>
@@ -3300,6 +3364,7 @@ export function computePanelRenderSignature(input: PanelRenderSignatureInput): s
 let activeDocumentKeydownHandler: ((ev: KeyboardEvent) => void) | null = null
 let activeDocumentClickHandler: ((ev: MouseEvent) => void) | null = null
 let activeWindowBlurHandler: (() => void) | null = null
+let activeWindowResizeHandler: (() => void) | null = null
 
 export function initBrowserPanel(): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
@@ -3439,8 +3504,8 @@ export function initBrowserPanel(): void {
   function syncThemeFromWorkerSnapshot(nextSnap: DashboardSnapshot): void {
     if (userOverrodeTheme || hasWorkerThemeSynced) return
     hasWorkerThemeSynced = true
-    const workerTheme = nextSnap.theme
-    if (workerTheme === 'orca' || workerTheme === 'terminal' || workerTheme === 'aaa') {
+    const workerTheme = parsePanelTheme(nextSnap.theme)
+    if (workerTheme) {
       if (workerTheme !== currentTheme) {
         currentTheme = workerTheme
         applyPanelThemeToDocument(currentTheme)
@@ -3453,12 +3518,16 @@ export function initBrowserPanel(): void {
       }
       return
     }
-    // Migrate legacy localStorage['tp.theme'] to plugin storage:own on first upgrade
+    // Migrate legacy localStorage['tp.theme'] (including 'glass' -> 'glass-dark') to plugin storage:own
     try {
       if (typeof localStorage !== 'undefined') {
         const legacyRaw = localStorage.getItem(THEME_STORAGE_KEY)
-        if (legacyRaw === 'orca' || legacyRaw === 'terminal' || legacyRaw === 'aaa') {
-          persistThemeToWorker(legacyRaw)
+        const migrated = parsePanelTheme(legacyRaw)
+        if (migrated) {
+          if (migrated !== legacyRaw) {
+            localStorage.setItem(THEME_STORAGE_KEY, migrated)
+          }
+          persistThemeToWorker(migrated)
         }
       }
     } catch {
@@ -3987,14 +4056,15 @@ export function initBrowserPanel(): void {
     const portal = appRoot.querySelector<HTMLElement>('[data-race-tip-portal]')
     if (!portal) return
 
-    if (!spot || spot.kind !== 'session' || currentTab !== 'live' || selectedLiveAgentKey) {
+    const effectiveSpot = themeMenuOpen ? null : spot
+    if (!effectiveSpot || effectiveSpot.kind !== 'session' || currentTab !== 'live' || selectedLiveAgentKey) {
       portal.classList.remove('tp-race-tip-visible', 'tp-race-tip-below', 'tp-race-tip-left', 'tp-race-tip-right')
       portal.setAttribute('aria-hidden', 'true')
       return
     }
 
     const runners = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-race-agent-key]'))
-    const runner = runners.find((el) => el.dataset.raceAgentKey === spot.sessionKey) ?? null
+    const runner = runners.find((el) => el.dataset.raceAgentKey === effectiveSpot.sessionKey) ?? null
     const tipSrc = runner?.querySelector<HTMLElement>('.tp-race-tip-src') ?? null
     if (!runner || !tipSrc) {
       portal.classList.remove('tp-race-tip-visible')
@@ -4049,11 +4119,81 @@ export function initBrowserPanel(): void {
     portal.setAttribute('aria-hidden', 'false')
   }
 
+  let lastNavThumbRect: { x: number; w: number } | null = null
+  let lastNavPrimaryKey: string | null = null
+  let navThumbRafId: number | null = null
+  let glassPointerRafId: number | null = null
+  let pendingGlassPointer: { nav: HTMLElement; x: number; y: number } | null = null
+
+  function getPrimaryNavKey(tab: ViewTab): string {
+    return isPeriodTab(tab) ? 'stats' : tab
+  }
+
+  function cancelGlassFrameCallbacks(): void {
+    if (navThumbRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(navThumbRafId)
+      navThumbRafId = null
+    }
+    if (glassPointerRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(glassPointerRafId)
+      glassPointerRafId = null
+    }
+    pendingGlassPointer = null
+  }
+
+  function syncLiquidGlassNavThumb(animateIfChanged: boolean): void {
+    if (!appRoot || !isLiquidGlassTheme(currentTheme)) return
+    const nav = appRoot.querySelector<HTMLElement>('.tp-nav')
+    const thumb = appRoot.querySelector<HTMLElement>('[data-tab-thumb]')
+    const activeBtn = appRoot.querySelector<HTMLElement>('.tp-nav-btn.active')
+    if (!nav || !thumb || !activeBtn) return
+    const nextX = activeBtn.offsetLeft
+    const nextW = activeBtn.offsetWidth
+    if (typeof nextX !== 'number' || typeof nextW !== 'number' || nextW <= 0) return
+
+    const primaryKey = getPrimaryNavKey(currentTab)
+    const shouldSlide =
+      animateIfChanged &&
+      !prefersReducedMotion() &&
+      lastNavThumbRect !== null &&
+      lastNavPrimaryKey !== null &&
+      lastNavPrimaryKey !== primaryKey &&
+      typeof requestAnimationFrame === 'function'
+
+    nav.setAttribute('data-thumb-ready', '1')
+
+    if (navThumbRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(navThumbRafId)
+      navThumbRafId = null
+    }
+
+    if (shouldSlide && lastNavThumbRect) {
+      thumb.style.transition = 'none'
+      thumb.style.transform = `translateX(${lastNavThumbRect.x}px)`
+      thumb.style.width = `${lastNavThumbRect.w}px`
+      // Force synchronous style/layout commit so the browser transitions from oldX -> nextX
+      void thumb.offsetWidth
+      navThumbRafId = requestAnimationFrame(() => {
+        navThumbRafId = null
+        thumb.style.transition = ''
+        thumb.style.transform = `translateX(${nextX}px)`
+        thumb.style.width = `${nextW}px`
+      })
+    } else {
+      thumb.style.transition = 'none'
+      thumb.style.transform = `translateX(${nextX}px)`
+      thumb.style.width = `${nextW}px`
+    }
+
+    lastNavThumbRect = { x: nextX, w: nextW }
+    lastNavPrimaryKey = primaryKey
+  }
+
   function applySpotlightDom(): void {
     if (!appRoot) return
     const runners = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-race-agent-key]'))
     const cards = Array.from(appRoot.querySelectorAll<HTMLElement>('[data-live-agent-key]'))
-    if (!hoveredSpotlight || currentTab !== 'live' || selectedLiveAgentKey) {
+    if (themeMenuOpen || !hoveredSpotlight || currentTab !== 'live' || selectedLiveAgentKey) {
       for (const el of runners) {
         el.classList.remove('tp-spotlight-dim', 'tp-spotlight-match', 'tp-spotlight-from-row')
       }
@@ -4124,7 +4264,10 @@ export function initBrowserPanel(): void {
       typeof document.hasFocus === 'function' ? document.hasFocus() : true
     )
     const pinnedTipSessionKey =
-      currentTab === 'live' && !selectedLiveAgentKey && hoveredSpotlight?.kind === 'session'
+      !themeMenuOpen &&
+      currentTab === 'live' &&
+      !selectedLiveAgentKey &&
+      hoveredSpotlight?.kind === 'session'
         ? hoveredSpotlight.sessionKey
         : null
 
@@ -4239,6 +4382,7 @@ export function initBrowserPanel(): void {
       renderStreamWaveFrame(0)
       syncLiveStreamEngines()
     }
+    syncLiquidGlassNavThumb(true)
     applySpotlightDom()
     syncBgElapsedTimer()
   }
@@ -4404,6 +4548,8 @@ export function initBrowserPanel(): void {
     userOverrodeTheme = true
     currentTheme = normalized
     themeMenuOpen = false
+    lastNavThumbRect = null
+    lastNavPrimaryKey = null
     applyPanelThemeToDocument(currentTheme)
     try {
       localStorage.setItem(THEME_STORAGE_KEY, currentTheme)
@@ -4805,8 +4951,10 @@ export function initBrowserPanel(): void {
     (ev) => {
       const target = ev.target as HTMLElement | null
       if (target && typeof target.matches === 'function' && target.matches('[data-race-stage]')) {
-        if (hoveredSpotlight?.kind === 'session') {
+        if (!themeMenuOpen && hoveredSpotlight?.kind === 'session') {
           updateRaceTipPortal(hoveredSpotlight)
+        } else if (themeMenuOpen) {
+          updateRaceTipPortal(null)
         }
       }
     },
@@ -5047,9 +5195,46 @@ export function initBrowserPanel(): void {
     }
   })
 
+  appRoot.addEventListener('pointermove', (ev) => {
+    if (!isLiquidGlassTheme(currentTheme) || prefersReducedMotion()) return
+    const target = ev.target as HTMLElement | null
+    if (!target || typeof target.closest !== 'function') return
+    const navWrap = target.closest<HTMLElement>('[data-glass-nav]')
+    if (!navWrap || typeof navWrap.getBoundingClientRect !== 'function') return
+    const rect = navWrap.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return
+    pendingGlassPointer = {
+      nav: navWrap,
+      x: Math.max(0, Math.min(rect.width, ev.clientX - rect.left)),
+      y: Math.max(0, Math.min(rect.height, ev.clientY - rect.top))
+    }
+    if (glassPointerRafId === null && typeof requestAnimationFrame === 'function') {
+      glassPointerRafId = requestAnimationFrame(() => {
+        glassPointerRafId = null
+        const p = pendingGlassPointer
+        pendingGlassPointer = null
+        if (!p || !isLiquidGlassTheme(currentTheme) || prefersReducedMotion()) return
+        p.nav.style.setProperty('--mx', `${p.x.toFixed(1)}px`)
+        p.nav.style.setProperty('--my', `${p.y.toFixed(1)}px`)
+      })
+    }
+  })
+
+  const handleWindowResize = (): void => {
+    syncLiquidGlassNavThumb(false)
+  }
+  if (activeWindowResizeHandler && typeof window.removeEventListener === 'function') {
+    window.removeEventListener('resize', activeWindowResizeHandler)
+  }
+  activeWindowResizeHandler = handleWindowResize
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', handleWindowResize)
+  }
+
   window.addEventListener('pagehide', () => {
     stopFinishAnimTimer()
     stopStatusAnnounceTimer()
+    cancelGlassFrameCallbacks()
     if (livePollTimer !== null) {
       clearInterval(livePollTimer)
       livePollTimer = null
@@ -5074,6 +5259,12 @@ export function initBrowserPanel(): void {
         window.removeEventListener('blur', handleWindowBlur)
       }
       activeWindowBlurHandler = null
+    }
+    if (activeWindowResizeHandler === handleWindowResize) {
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', handleWindowResize)
+      }
+      activeWindowResizeHandler = null
     }
     stopStreamRaf()
   })

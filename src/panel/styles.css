@@ -137,7 +137,8 @@
   --tp-cjk-mono: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic";
 }
 
-html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) {
+html.light[data-tp-theme="orca"],
+html.light:not([data-tp-theme]) {
   --tp-bg: var(--orca-background, #f8fafc);
   --tp-fg: var(--orca-foreground, #0f172a);
   --tp-muted: var(--orca-muted-foreground, #475569);
@@ -238,6 +239,236 @@ html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) {
   --tp-menu-border: var(--orca-border, rgba(15, 23, 42, 0.14));
   --tp-menu-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
   --tp-menu-item-active-bg: rgba(3, 105, 161, 0.11);
+}
+
+/* ==================== Theme: Apple Liquid Glass · Light ==================== */
+html[data-tp-theme="glass-light"] {
+  color-scheme: light;
+  --tp-bg: #e6eef9;
+  --tp-fg: #081226;
+  --tp-muted: #2f405c;
+  --tp-card: rgba(255, 255, 255, 0.36);
+  --tp-border: rgba(15, 35, 72, 0.10);
+  --tp-accent: #025c8f;
+  --tp-hover: rgba(255, 255, 255, 0.42);
+  --tp-cost: #944006;
+  --tp-io-surface: transparent;
+  --tp-io-grid: rgba(15, 35, 72, 0.16);
+  --tp-claude: #944006;
+  --tp-codex: #036045;
+  --tp-antigravity: #5e21c4;
+  --tp-gemini: #025c8f;
+  --tp-agent-txt-claude: #944006;
+  --tp-agent-txt-codex: #036045;
+  --tp-agent-txt-antigravity: #5e21c4;
+  --tp-agent-txt-gemini: #025c8f;
+  --tp-in: #1d4ed8;
+  --tp-cache: #5e21c4;
+  --tp-out: #036045;
+  --tp-prov-orca: #036045;
+  --tp-prov-external: #025c8f;
+  --tp-prov-cli: #3b4b63;
+  --tp-prov-ext-fg: #944006;
+  --tp-prov-ext-bg: rgba(148, 64, 6, 0.10);
+  --tp-prov-ext-border: rgba(148, 64, 6, 0.28);
+  --tp-prov-cli-fg: #3b4b63;
+  --tp-prov-cli-bg: rgba(59, 75, 99, 0.10);
+  --tp-prov-cli-border: rgba(59, 75, 99, 0.24);
+  --tp-status-working: #025c8f;
+  --tp-status-waiting: #5e21c4;
+  --tp-status-blocked: #b00f36;
+  --tp-status-done: #3b4b63;
+  --tp-quota-ok: #036045;
+  --tp-quota-warn: #944006;
+  --tp-quota-crit: #b00f36;
+  --tp-quota-track: rgba(15, 35, 72, 0.12);
+  --tp-quota-tile: rgba(255, 255, 255, 0.24);
+  --tp-quota-bar: rgba(3, 96, 69, 0.62);
+  --tp-quota-bar-current: #036045;
+  --tp-quota-bar-empty: rgba(15, 35, 72, 0.14);
+  --tp-mix-0: #025c8f;
+  --tp-mix-1: #944006;
+  --tp-mix-2: #5e21c4;
+  --tp-mix-3: #3b4b63;
+  --tp-bot-0: #036045;
+  --tp-bot-0-fg: #036045;
+  --tp-bot-0-bg: rgba(3, 96, 69, 0.10);
+  --tp-bot-0-border: rgba(3, 96, 69, 0.28);
+  --tp-bot-1: #025c8f;
+  --tp-bot-1-fg: #025c8f;
+  --tp-bot-1-bg: rgba(2, 92, 143, 0.10);
+  --tp-bot-1-border: rgba(2, 92, 143, 0.28);
+  --tp-bot-2: #5e21c4;
+  --tp-bot-2-fg: #5e21c4;
+  --tp-bot-2-bg: rgba(94, 33, 196, 0.10);
+  --tp-bot-2-border: rgba(94, 33, 196, 0.28);
+  --tp-bot-3: #944006;
+  --tp-bot-3-fg: #944006;
+  --tp-bot-3-bg: rgba(148, 64, 6, 0.10);
+  --tp-bot-3-border: rgba(148, 64, 6, 0.28);
+  --tp-bot-4: #b00f36;
+  --tp-bot-4-fg: #b00f36;
+  --tp-bot-4-bg: rgba(176, 15, 54, 0.10);
+  --tp-bot-4-border: rgba(176, 15, 54, 0.28);
+  --tp-bot-5: #0c6b86;
+  --tp-bot-5-fg: #0c6b86;
+  --tp-bot-5-bg: rgba(12, 107, 134, 0.10);
+  --tp-bot-5-border: rgba(12, 107, 134, 0.28);
+  --tp-track-bg: rgba(205, 219, 239, 0.68);
+  --tp-track-dash: rgba(15, 35, 72, 0.18);
+  --tp-track-lane: rgba(15, 35, 72, 0.13);
+  --tp-track-tick: rgba(15, 35, 72, 0.11);
+  --tp-track-finish: rgba(15, 23, 42, 0.52);
+  --tp-track-runoff: linear-gradient(90deg, rgba(3, 96, 69, 0.14) 0%, rgba(205, 219, 239, 0.88) 100%);
+  --tp-race-finish-glow: rgba(3, 96, 69, 0.52);
+  --tp-focus-ring: #1d4ed8;
+  --tp-badge-radius: 5px;
+  --tp-car-1: #1d4ed8; --tp-car-1-fg: #ffffff;
+  --tp-car-2: #be123c; --tp-car-2-fg: #ffffff;
+  --tp-car-3: #9a5805; --tp-car-3-fg: #ffffff;
+  --tp-car-4: #047252; --tp-car-4-fg: #ffffff;
+  --tp-car-5: #6d28d9; --tp-car-5-fg: #ffffff;
+  --tp-car-6: #0c6b86; --tp-car-6-fg: #ffffff;
+  --tp-car-7: #b51557; --tp-car-7-fg: #ffffff;
+  --tp-car-8: #b83b0a; --tp-car-8-fg: #ffffff;
+  --tp-car-tire-fill: #0b1220;
+  --tp-car-tire-stroke: #020617;
+  --tp-car-tire-sw: 0.75;
+  --tp-car-tire-hl: #64748b;
+  --tp-car-axle: #2c3c54;
+  --tp-car-wing-fill: #1a2538;
+  --tp-car-wing-stroke: #0b1220;
+  --tp-car-body-stroke: rgba(15, 23, 42, 0.44);
+  --tp-car-cockpit: rgba(11, 18, 32, 0.62);
+  --tp-car-helmet: #ffffff;
+  --tp-race-tip-bg: rgba(252, 254, 255, 0.74);
+  --tp-race-tip-fg: #081226;
+  --tp-race-tip-muted: #2f405c;
+  --tp-race-tip-border: rgba(15, 35, 72, 0.12);
+  --tp-wave-top: #944006;
+  --tp-wave-mid: #025c8f;
+  --tp-wave-bot: #036045;
+  --tp-race-crown: #9a5805;
+  --tp-menu-bg: rgba(252, 254, 255, 0.74);
+  --tp-menu-border: rgba(15, 35, 72, 0.12);
+  --tp-menu-shadow: 0 14px 36px rgba(15, 40, 80, 0.18), 0 2px 8px rgba(15, 40, 80, 0.08);
+  --tp-menu-item-active-bg: rgba(2, 92, 143, 0.11);
+  --tp-glass-glint: rgba(255, 255, 255, 0.56);
+}
+
+/* ==================== Theme: Apple Liquid Glass · Dark ==================== */
+html[data-tp-theme="glass-dark"] {
+  color-scheme: dark;
+  --tp-bg: #050914;
+  --tp-fg: #f6f9ff;
+  --tp-muted: #b6c8e6;
+  --tp-card: rgba(16, 28, 52, 0.42);
+  --tp-border: rgba(186, 226, 255, 0.14);
+  --tp-accent: #7dd3fc;
+  --tp-hover: rgba(186, 226, 255, 0.08);
+  --tp-cost: #fdba74;
+  --tp-io-surface: transparent;
+  --tp-io-grid: rgba(186, 226, 255, 0.18);
+  --tp-claude: #fdba74;
+  --tp-codex: #6ee7b7;
+  --tp-antigravity: #d0c2ff;
+  --tp-gemini: #7dd3fc;
+  --tp-agent-txt-claude: #fdba74;
+  --tp-agent-txt-codex: #6ee7b7;
+  --tp-agent-txt-antigravity: #d0c2ff;
+  --tp-agent-txt-gemini: #7dd3fc;
+  --tp-in: #7dd3fc;
+  --tp-cache: #d0c2ff;
+  --tp-out: #6ee7b7;
+  --tp-prov-orca: #6ee7b7;
+  --tp-prov-external: #7dd3fc;
+  --tp-prov-cli: #bfd0e8;
+  --tp-prov-ext-fg: #fdba74;
+  --tp-prov-ext-bg: rgba(253, 186, 116, 0.14);
+  --tp-prov-ext-border: rgba(253, 186, 116, 0.34);
+  --tp-prov-cli-fg: #bfd0e8;
+  --tp-prov-cli-bg: rgba(191, 208, 232, 0.13);
+  --tp-prov-cli-border: rgba(191, 208, 232, 0.28);
+  --tp-status-working: #7dd3fc;
+  --tp-status-waiting: #d0c2ff;
+  --tp-status-blocked: #fda4af;
+  --tp-status-done: #bfd0e8;
+  --tp-quota-ok: #6ee7b7;
+  --tp-quota-warn: #fdba74;
+  --tp-quota-crit: #fda4af;
+  --tp-quota-track: rgba(186, 226, 255, 0.18);
+  --tp-quota-tile: rgba(186, 226, 255, 0.04);
+  --tp-quota-bar: rgba(110, 231, 183, 0.62);
+  --tp-quota-bar-current: #6ee7b7;
+  --tp-quota-bar-empty: rgba(186, 226, 255, 0.18);
+  --tp-mix-0: #7dd3fc;
+  --tp-mix-1: #fdba74;
+  --tp-mix-2: #d0c2ff;
+  --tp-mix-3: #bfd0e8;
+  --tp-bot-0: #6ee7b7;
+  --tp-bot-0-fg: #6ee7b7;
+  --tp-bot-0-bg: rgba(110, 231, 183, 0.14);
+  --tp-bot-0-border: rgba(110, 231, 183, 0.34);
+  --tp-bot-1: #7dd3fc;
+  --tp-bot-1-fg: #7dd3fc;
+  --tp-bot-1-bg: rgba(125, 211, 252, 0.14);
+  --tp-bot-1-border: rgba(125, 211, 252, 0.34);
+  --tp-bot-2: #d0c2ff;
+  --tp-bot-2-fg: #d0c2ff;
+  --tp-bot-2-bg: rgba(208, 194, 255, 0.15);
+  --tp-bot-2-border: rgba(208, 194, 255, 0.36);
+  --tp-bot-3: #fdba74;
+  --tp-bot-3-fg: #fdba74;
+  --tp-bot-3-bg: rgba(253, 186, 116, 0.14);
+  --tp-bot-3-border: rgba(253, 186, 116, 0.34);
+  --tp-bot-4: #fda4af;
+  --tp-bot-4-fg: #fda4af;
+  --tp-bot-4-bg: rgba(253, 164, 175, 0.14);
+  --tp-bot-4-border: rgba(253, 164, 175, 0.34);
+  --tp-bot-5: #5eead4;
+  --tp-bot-5-fg: #5eead4;
+  --tp-bot-5-bg: rgba(94, 234, 212, 0.14);
+  --tp-bot-5-border: rgba(94, 234, 212, 0.34);
+  --tp-track-bg: rgba(8, 18, 36, 0.68);
+  --tp-track-dash: rgba(186, 226, 255, 0.18);
+  --tp-track-lane: rgba(186, 226, 255, 0.14);
+  --tp-track-tick: rgba(186, 226, 255, 0.12);
+  --tp-track-finish: rgba(219, 234, 254, 0.56);
+  --tp-track-runoff: linear-gradient(90deg, rgba(110, 231, 183, 0.16) 0%, rgba(8, 18, 36, 0.90) 100%);
+  --tp-race-finish-glow: rgba(110, 231, 183, 0.68);
+  --tp-focus-ring: #7dd3fc;
+  --tp-badge-radius: 5px;
+  --tp-car-1: #60a5fa; --tp-car-1-fg: #07101f;
+  --tp-car-2: #fb7185; --tp-car-2-fg: #07101f;
+  --tp-car-3: #fbbf24; --tp-car-3-fg: #07101f;
+  --tp-car-4: #3ee6a8; --tp-car-4-fg: #07101f;
+  --tp-car-5: #c084fc; --tp-car-5-fg: #07101f;
+  --tp-car-6: #22d3ee; --tp-car-6-fg: #07101f;
+  --tp-car-7: #f472b6; --tp-car-7-fg: #07101f;
+  --tp-car-8: #fb923c; --tp-car-8-fg: #07101f;
+  --tp-car-tire-fill: #1e2d47;
+  --tp-car-tire-stroke: #dbeafe;
+  --tp-car-tire-sw: 0.95;
+  --tp-car-tire-hl: #f0f9ff;
+  --tp-car-axle: #93c5fd;
+  --tp-car-wing-fill: #273b5e;
+  --tp-car-wing-stroke: #cbd5e1;
+  --tp-car-body-stroke: rgba(219, 234, 254, 0.42);
+  --tp-car-cockpit: #07101f;
+  --tp-car-helmet: #f8fafc;
+  --tp-race-tip-bg: rgba(12, 20, 38, 0.78);
+  --tp-race-tip-fg: #f6f9ff;
+  --tp-race-tip-muted: #b6c8e6;
+  --tp-race-tip-border: rgba(186, 226, 255, 0.16);
+  --tp-wave-top: #fdba74;
+  --tp-wave-mid: #7dd3fc;
+  --tp-wave-bot: #6ee7b7;
+  --tp-race-crown: #fbbf24;
+  --tp-menu-bg: rgba(12, 20, 38, 0.78);
+  --tp-menu-border: rgba(186, 226, 255, 0.16);
+  --tp-menu-shadow: 0 18px 42px rgba(2, 6, 18, 0.66), 0 2px 10px rgba(2, 6, 18, 0.40);
+  --tp-menu-item-active-bg: rgba(125, 211, 252, 0.16);
+  --tp-glass-glint: rgba(186, 226, 255, 0.28);
 }
 
 /* ==================== Theme: Terminal (Fixed Charcoal Monospace Monitor) ==================== */
@@ -488,6 +719,14 @@ body {
 :is(:lang(zh), :lang(ja), :lang(ko)) body {
   letter-spacing: 0;
   line-break: strict;
+}
+
+.tp-glass-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .tp-sr-only {
@@ -744,6 +983,42 @@ body {
   background: #38bdf8;
 }
 
+.tp-theme-swatch-glass-light {
+  background: linear-gradient(135deg, #d7ecff 0%, #eef5ff 50%, #d8f8ee 100%);
+  border-color: rgba(15, 40, 80, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.tp-theme-swatch-glass-light .tp-theme-swatch-bar {
+  background: #025c8f;
+}
+
+.tp-theme-swatch-glass-light .tp-theme-swatch-dots i:first-child {
+  background: #5e21c4;
+}
+
+.tp-theme-swatch-glass-light .tp-theme-swatch-dots i:last-child {
+  background: #036045;
+}
+
+.tp-theme-swatch-glass-dark {
+  background: linear-gradient(135deg, #0b1e44 0%, #24144b 54%, #093242 100%);
+  border-color: rgba(186, 226, 255, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.tp-theme-swatch-glass-dark .tp-theme-swatch-bar {
+  background: #7dd3fc;
+}
+
+.tp-theme-swatch-glass-dark .tp-theme-swatch-dots i:first-child {
+  background: #d0c2ff;
+}
+
+.tp-theme-swatch-glass-dark .tp-theme-swatch-dots i:last-child {
+  background: #6ee7b7;
+}
+
 .tp-theme-swatch-terminal {
   background: #0a0e12;
   border-color: rgba(57, 255, 136, 0.55);
@@ -797,6 +1072,7 @@ body {
   font-size: 11px;
   line-height: 1.3;
   color: var(--tp-muted);
+  text-wrap: pretty;
 }
 
 .tp-theme-option-check {
@@ -854,9 +1130,15 @@ body {
 }
 
 .tp-nav {
+  position: relative;
   display: flex;
   align-items: stretch;
   padding: 0 4px;
+}
+
+.tp-nav-refract-edge,
+.tp-tab-thumb {
+  display: none;
 }
 
 .tp-nav-btn {
@@ -2675,7 +2957,8 @@ body {
   margin-top: 1px;
 }
 
-html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-bg-strip {
+html.light[data-tp-theme="orca"] .tp-bg-strip,
+html.light:not([data-tp-theme]) .tp-bg-strip {
   background: color-mix(in srgb, var(--tp-status-working) 7%, transparent);
 }
 
@@ -3046,9 +3329,12 @@ html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-bg-str
   filter: invert(1);
 }
 
-html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-provider-logo-openai,
-html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-provider-logo-anthropic,
-html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-provider-logo-google {
+html.light[data-tp-theme="orca"] .tp-provider-logo-openai,
+html.light[data-tp-theme="orca"] .tp-provider-logo-anthropic,
+html.light[data-tp-theme="orca"] .tp-provider-logo-google,
+html.light:not([data-tp-theme]) .tp-provider-logo-openai,
+html.light:not([data-tp-theme]) .tp-provider-logo-anthropic,
+html.light:not([data-tp-theme]) .tp-provider-logo-google {
   filter: none;
 }
 
@@ -4224,6 +4510,9 @@ html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-provid
   .tp-race-runner,
   .tp-race-stage,
   .tp-nav-btn,
+  .tp-tab-thumb,
+  html[data-tp-theme="glass-light"] .tp-tab-thumb,
+  html[data-tp-theme="glass-dark"] .tp-tab-thumb,
   .tp-collapse-chevron,
   .tp-theme-caret,
   .tp-item-card,
@@ -4231,10 +4520,529 @@ html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) .tp-provid
     transition: none;
   }
 
+  html[data-tp-theme="glass-light"] .tp-nav-sticky::after,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky::after {
+    display: none;
+  }
+
   .tp-bg-strip::after {
     animation: none;
     opacity: 0.45;
     background-position: 50% 0;
+  }
+}
+
+/* ==================== Apple Liquid Glass v2 (Light + Dark Optical System) ==================== */
+/* Sculpted luminance-bounded light-field canvas (zero background animations) */
+html[data-tp-theme="glass-light"] body {
+  background-color: #e6eef9;
+  background-image:
+    repeating-linear-gradient(128deg, rgba(15, 40, 80, 0.032) 0 1px, transparent 1px 28px),
+    radial-gradient(circle 220px at 14% 12%, rgba(124, 200, 255, 0.42), transparent 72%),
+    radial-gradient(circle 210px at 88% 18%, rgba(183, 162, 255, 0.36), transparent 72%),
+    radial-gradient(circle 230px at 78% 78%, rgba(108, 229, 200, 0.32), transparent 72%),
+    radial-gradient(circle 180px at 22% 72%, rgba(255, 208, 168, 0.24), transparent 72%);
+  background-attachment: fixed;
+}
+
+html[data-tp-theme="glass-dark"] body {
+  background-color: #050914;
+  background-image:
+    radial-gradient(rgba(186, 226, 255, 0.11) 1px, transparent 1px),
+    radial-gradient(circle 240px at 16% 14%, rgba(19, 70, 168, 0.52), transparent 72%),
+    radial-gradient(circle 220px at 86% 20%, rgba(67, 29, 138, 0.44), transparent 72%),
+    radial-gradient(circle 240px at 54% 82%, rgba(12, 91, 110, 0.44), transparent 72%);
+  background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+
+html[data-tp-theme="glass-light"] .tp-shell,
+html[data-tp-theme="glass-dark"] .tp-shell {
+  background: transparent;
+}
+
+/* Explicit zero-blur guardrail for frameless content surfaces (Header, F1 track, Quotas, Sessions, Stats) */
+html[data-tp-theme="glass-light"] .tp-header,
+html[data-tp-theme="glass-dark"] .tp-header,
+html[data-tp-theme="glass-light"] .tp-race-stage,
+html[data-tp-theme="glass-dark"] .tp-race-stage,
+html[data-tp-theme="glass-light"] .tp-quota-card,
+html[data-tp-theme="glass-dark"] .tp-quota-card,
+html[data-tp-theme="glass-light"] .tp-session-row,
+html[data-tp-theme="glass-dark"] .tp-session-row,
+html[data-tp-theme="glass-light"] .tp-item-card,
+html[data-tp-theme="glass-dark"] .tp-item-card,
+html[data-tp-theme="glass-light"] .tp-agent-row,
+html[data-tp-theme="glass-dark"] .tp-agent-row,
+html[data-tp-theme="glass-light"] .tp-live-hero,
+html[data-tp-theme="glass-dark"] .tp-live-hero,
+html[data-tp-theme="glass-light"] .tp-stats-chart-sec,
+html[data-tp-theme="glass-dark"] .tp-stats-chart-sec {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Provider logo polarity locked per glass theme (immune to host html.light) */
+html[data-tp-theme="glass-light"] .tp-provider-logo-openai,
+html[data-tp-theme="glass-light"] .tp-provider-logo-anthropic,
+html[data-tp-theme="glass-light"] .tp-provider-logo-google {
+  filter: none;
+}
+
+html[data-tp-theme="glass-dark"] .tp-provider-logo-openai,
+html[data-tp-theme="glass-dark"] .tp-provider-logo-anthropic,
+html[data-tp-theme="glass-dark"] .tp-provider-logo-google {
+  filter: brightness(0) invert(1);
+}
+
+/* Tier 1 Floating Waterdrop Capsule (Sticky 4-Tab Nav + Elastic Sliding Thumb) */
+html[data-tp-theme="glass-light"] .tp-nav-sticky,
+html[data-tp-theme="glass-dark"] .tp-nav-sticky {
+  position: sticky;
+  top: 6px;
+  z-index: 20;
+  margin: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-sticky {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.22) 46%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  -webkit-backdrop-filter: blur(8px) saturate(210%) brightness(1.08);
+  backdrop-filter: blur(8px) saturate(210%) brightness(1.08);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.62),
+    inset 0 0 14px rgba(255, 255, 255, 0.28),
+    0 8px 24px rgba(15, 40, 80, 0.14),
+    0 2px 6px rgba(15, 40, 80, 0.08);
+}
+
+html[data-tp-theme="glass-dark"] .tp-nav-sticky {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(16, 28, 52, 0.20) 48%,
+    rgba(186, 226, 255, 0.10) 100%
+  );
+  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.18) contrast(1.06);
+  backdrop-filter: blur(10px) saturate(190%) brightness(1.18) contrast(1.06);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1.5px 2px rgba(186, 226, 255, 0.22),
+    inset 0 0 14px rgba(125, 211, 252, 0.10),
+    0 10px 28px rgba(2, 6, 18, 0.54),
+    0 2px 8px rgba(2, 6, 18, 0.36);
+}
+
+/* 360° dual-diagonal micro-dispersion specular prism rim (replaces hard borders) */
+html[data-tp-theme="glass-light"] .tp-nav-sticky::before,
+html[data-tp-theme="glass-dark"] .tp-nav-sticky::before,
+html[data-tp-theme="glass-light"] .tp-theme-menu::before,
+html[data-tp-theme="glass-dark"] .tp-theme-menu::before,
+html[data-tp-theme="glass-light"] .tp-race-tip::before,
+html[data-tp-theme="glass-dark"] .tp-race-tip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-sticky::before,
+html[data-tp-theme="glass-light"] .tp-theme-menu::before,
+html[data-tp-theme="glass-light"] .tp-race-tip::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.65) 0deg,
+    rgba(125, 211, 252, 0.48) 52deg,
+    rgba(196, 181, 253, 0.42) 108deg,
+    rgba(255, 255, 255, 0.90) 152deg,
+    rgba(255, 255, 255, 0.98) 180deg,
+    rgba(110, 231, 183, 0.44) 226deg,
+    rgba(125, 211, 252, 0.45) 274deg,
+    rgba(255, 255, 255, 0.99) 315deg,
+    rgba(255, 255, 255, 0.65) 360deg
+  );
+}
+
+html[data-tp-theme="glass-dark"] .tp-nav-sticky::before,
+html[data-tp-theme="glass-dark"] .tp-theme-menu::before,
+html[data-tp-theme="glass-dark"] .tp-race-tip::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.24) 0deg,
+    rgba(125, 211, 252, 0.44) 52deg,
+    rgba(208, 194, 255, 0.36) 108deg,
+    rgba(255, 255, 255, 0.56) 152deg,
+    rgba(255, 255, 255, 0.72) 180deg,
+    rgba(110, 231, 183, 0.36) 226deg,
+    rgba(125, 211, 252, 0.40) 274deg,
+    rgba(255, 255, 255, 0.84) 315deg,
+    rgba(255, 255, 255, 0.24) 360deg
+  );
+}
+
+/* Pointer-following liquid specular glint on floating capsule */
+@media (hover: hover) and (pointer: fine) {
+  html[data-tp-theme="glass-light"] .tp-nav-sticky::after,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    background: radial-gradient(
+      92px circle at var(--mx, 50%) var(--my, 50%),
+      var(--tp-glass-glint, rgba(255, 255, 255, 0.52)),
+      transparent 72%
+    );
+  }
+
+  html[data-tp-theme="glass-light"] .tp-nav-sticky:hover::after,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Chromium-only progressive enhancement: outer-edge SVG refraction (center text area masked out) */
+html.tp-chromium-refract[data-tp-theme="glass-light"] .tp-nav-refract-edge,
+html.tp-chromium-refract[data-tp-theme="glass-dark"] .tp-nav-refract-edge {
+  display: block;
+  position: absolute;
+  inset: 0;
+  padding: 6px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  backdrop-filter: url(#lg-edge-refract);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Floating capsule inner nav & elastic sliding waterdrop thumb */
+html[data-tp-theme="glass-light"] .tp-nav,
+html[data-tp-theme="glass-dark"] .tp-nav {
+  position: relative;
+  z-index: 2;
+  padding: 3px 4px;
+  gap: 2px;
+}
+
+html[data-tp-theme="glass-light"] .tp-tab-thumb,
+html[data-tp-theme="glass-dark"] .tp-tab-thumb {
+  display: block;
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: transform 0.32s cubic-bezier(0.22, 1.12, 0.36, 1), width 0.32s cubic-bezier(0.22, 1.12, 0.36, 1), opacity 0.14s ease;
+}
+
+html[data-tp-theme="glass-light"] .tp-nav[data-thumb-ready="1"] .tp-tab-thumb,
+html[data-tp-theme="glass-dark"] .tp-nav[data-thumb-ready="1"] .tp-tab-thumb {
+  opacity: 1;
+}
+
+html[data-tp-theme="glass-light"] .tp-tab-thumb {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 247, 255, 0.68) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(15, 40, 80, 0.08),
+    0 2px 8px rgba(15, 40, 80, 0.12);
+}
+
+html[data-tp-theme="glass-dark"] .tp-tab-thumb {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(125, 211, 252, 0.14) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 1px rgba(2, 6, 18, 0.28),
+    0 2px 10px rgba(2, 6, 18, 0.34);
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-btn,
+html[data-tp-theme="glass-dark"] .tp-nav-btn {
+  position: relative;
+  z-index: 1;
+  height: 30px;
+  border-radius: 999px;
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-btn {
+  text-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.68);
+}
+
+html[data-tp-theme="glass-dark"] .tp-nav-btn {
+  text-shadow: 0 1px 2px rgba(4, 10, 24, 0.55);
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+html[data-tp-theme="glass-dark"] .tp-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-btn.active {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+html[data-tp-theme="glass-dark"] .tp-nav-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+html[data-tp-theme="glass-light"] .tp-nav[data-thumb-ready="1"] .tp-nav-btn.active,
+html[data-tp-theme="glass-dark"] .tp-nav[data-thumb-ready="1"] .tp-nav-btn.active {
+  background: transparent;
+}
+
+html[data-tp-theme="glass-light"] .tp-nav-btn.active::after,
+html[data-tp-theme="glass-dark"] .tp-nav-btn.active::after {
+  display: none;
+}
+
+/* Tier 3 High-Clarity Floating Overlays (Theme Menu & Visible Race Tooltip, mutually exclusive) */
+html[data-tp-theme="glass-light"] .tp-theme-menu,
+html[data-tp-theme="glass-dark"] .tp-theme-menu,
+html[data-tp-theme="glass-light"] .tp-race-tip,
+html[data-tp-theme="glass-dark"] .tp-race-tip {
+  border: 1px solid transparent;
+}
+
+html[data-tp-theme="glass-light"] .tp-race-tip,
+html[data-tp-theme="glass-dark"] .tp-race-tip {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-tp-theme="glass-light"] .tp-theme-menu,
+html[data-tp-theme="glass-dark"] .tp-theme-menu,
+html[data-tp-theme="glass-light"] .tp-race-tip.tp-race-tip-visible,
+html[data-tp-theme="glass-dark"] .tp-race-tip.tp-race-tip-visible {
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  backdrop-filter: blur(18px) saturate(185%);
+}
+
+html[data-tp-theme="glass-light"] .tp-theme-menu {
+  border-radius: 12px;
+  background: rgba(252, 254, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 16px 38px rgba(15, 40, 80, 0.18),
+    0 2px 8px rgba(15, 40, 80, 0.08);
+}
+
+html[data-tp-theme="glass-dark"] .tp-theme-menu {
+  border-radius: 12px;
+  background: rgba(12, 20, 38, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 18px 42px rgba(2, 6, 18, 0.66),
+    0 2px 10px rgba(2, 6, 18, 0.40);
+}
+
+html[data-tp-theme="glass-light"] .tp-race-tip {
+  border-radius: 10px;
+  background: rgba(252, 254, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 10px 26px rgba(15, 40, 80, 0.16);
+}
+
+html[data-tp-theme="glass-dark"] .tp-race-tip {
+  border-radius: 10px;
+  background: rgba(12, 20, 38, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 30px rgba(2, 6, 18, 0.62);
+}
+
+html[data-tp-theme="glass-light"] .tp-theme-option,
+html[data-tp-theme="glass-dark"] .tp-theme-option {
+  position: relative;
+  z-index: 1;
+  border-radius: 8px;
+}
+
+/* Crystalline Recessed F1 Track (Zero blur, anti-camouflage high-contrast cars) */
+html[data-tp-theme="glass-light"] .tp-race-stage {
+  border-top: 1px solid rgba(15, 35, 72, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1.5px 3px rgba(15, 35, 72, 0.14),
+    inset 0 -1.5px 1px rgba(255, 255, 255, 0.92);
+}
+
+html[data-tp-theme="glass-dark"] .tp-race-stage {
+  border-top: 1px solid rgba(2, 6, 18, 0.62);
+  border-bottom: 1px solid rgba(186, 226, 255, 0.16);
+  box-shadow:
+    inset 0 1.5px 3px rgba(2, 6, 18, 0.56),
+    inset 0 -1px 1px rgba(186, 226, 255, 0.16);
+}
+
+html[data-tp-theme="glass-light"] .tp-race-mascot {
+  filter: drop-shadow(0 1.5px 2px rgba(15, 23, 42, 0.28));
+}
+
+html[data-tp-theme="glass-dark"] .tp-race-mascot {
+  filter: drop-shadow(0 1.5px 2.5px rgba(2, 6, 18, 0.62));
+}
+
+html[data-tp-theme="glass-light"] .tp-car-badge-done-track {
+  background: rgba(255, 255, 255, 0.88);
+  color: #036045;
+  border-color: rgba(3, 96, 69, 0.52);
+}
+
+html[data-tp-theme="glass-dark"] .tp-car-badge-done-track {
+  background: rgba(8, 22, 42, 0.88);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.54);
+}
+
+/* Crystalline Recessed Progress Tracks (Quotas, Stats, Token Mix, Zero Blur Glow) */
+html[data-tp-theme="glass-light"] .tp-share-track,
+html[data-tp-theme="glass-light"] .tp-tribar,
+html[data-tp-theme="glass-light"] .tp-prov-bar,
+html[data-tp-theme="glass-light"] .tp-quota-mix-bar {
+  background: rgba(15, 35, 72, 0.12);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 35, 72, 0.14),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.82);
+}
+
+html[data-tp-theme="glass-dark"] .tp-share-track,
+html[data-tp-theme="glass-dark"] .tp-tribar,
+html[data-tp-theme="glass-dark"] .tp-prov-bar,
+html[data-tp-theme="glass-dark"] .tp-quota-mix-bar {
+  background: rgba(186, 226, 255, 0.18);
+  box-shadow:
+    inset 0 1px 2px rgba(2, 6, 18, 0.45),
+    inset 0 -0.5px 0 rgba(186, 226, 255, 0.16);
+}
+
+html[data-tp-theme="glass-light"] .tp-quota-arc-fill,
+html[data-tp-theme="glass-dark"] .tp-quota-arc-fill {
+  filter: none;
+}
+
+html[data-tp-theme="glass-light"] .tp-io-mid-label {
+  background: rgba(230, 238, 249, 0.86);
+  border-radius: 3px;
+}
+
+html[data-tp-theme="glass-dark"] .tp-io-mid-label {
+  background: rgba(5, 9, 20, 0.84);
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-tp-theme="glass-light"] .tp-tab-thumb,
+  html[data-tp-theme="glass-dark"] .tp-tab-thumb {
+    transition: none;
+  }
+}
+
+/* ==================== Reduced Transparency Accessibility ==================== */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-tp-theme="glass-light"] body,
+  html[data-tp-theme="glass-light"] .tp-shell {
+    background-color: #eef2f7 !important;
+    background-image: none !important;
+  }
+
+  html[data-tp-theme="glass-dark"] body,
+  html[data-tp-theme="glass-dark"] .tp-shell {
+    background-color: #090e1a !important;
+    background-image: none !important;
+  }
+
+  html[data-tp-theme="glass-light"] .tp-nav-sticky,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky,
+  html[data-tp-theme="glass-light"] .tp-theme-menu,
+  html[data-tp-theme="glass-dark"] .tp-theme-menu,
+  html[data-tp-theme="glass-light"] .tp-race-tip,
+  html[data-tp-theme="glass-dark"] .tp-race-tip,
+  html[data-tp-theme="glass-light"] .tp-nav-refract-edge,
+  html[data-tp-theme="glass-dark"] .tp-nav-refract-edge {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  html[data-tp-theme="glass-light"] .tp-nav-refract-edge,
+  html[data-tp-theme="glass-dark"] .tp-nav-refract-edge,
+  html[data-tp-theme="glass-light"] .tp-nav-sticky::before,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky::before,
+  html[data-tp-theme="glass-light"] .tp-nav-sticky::after,
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky::after,
+  html[data-tp-theme="glass-light"] .tp-theme-menu::before,
+  html[data-tp-theme="glass-dark"] .tp-theme-menu::before,
+  html[data-tp-theme="glass-light"] .tp-race-tip::before,
+  html[data-tp-theme="glass-dark"] .tp-race-tip::before {
+    display: none !important;
+    content: none !important;
+  }
+
+  html[data-tp-theme="glass-light"] .tp-nav-sticky,
+  html[data-tp-theme="glass-light"] .tp-theme-menu,
+  html[data-tp-theme="glass-light"] .tp-race-tip {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 30, 58, 0.28) !important;
+    box-shadow: 0 4px 14px rgba(15, 30, 58, 0.12) !important;
+  }
+
+  html[data-tp-theme="glass-light"] .tp-tab-thumb {
+    background: #dce6f5 !important;
+    box-shadow: none !important;
+  }
+
+  html[data-tp-theme="glass-light"] .tp-race-stage {
+    background: #e1e8f2 !important;
+    border-color: rgba(15, 30, 58, 0.28) !important;
+    box-shadow: none !important;
+  }
+
+  html[data-tp-theme="glass-dark"] .tp-nav-sticky,
+  html[data-tp-theme="glass-dark"] .tp-theme-menu,
+  html[data-tp-theme="glass-dark"] .tp-race-tip {
+    background: #141f35 !important;
+    border: 1px solid rgba(196, 222, 255, 0.40) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  html[data-tp-theme="glass-dark"] .tp-tab-thumb {
+    background: #223557 !important;
+    box-shadow: none !important;
+  }
+
+  html[data-tp-theme="glass-dark"] .tp-race-stage {
+    background: #0f172a !important;
+    border-color: rgba(196, 222, 255, 0.40) !important;
+    box-shadow: none !important;
   }
 }
 

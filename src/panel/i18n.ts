@@ -1,4 +1,4 @@
-import type { AgentKind, AgentRunState, ViewTab } from '../protocol'
+import type { AgentKind, AgentRunState, PanelTheme, ViewTab } from '../protocol'
 
 export type SupportedLocale = 'zh-TW' | 'zh-CN' | 'en' | 'ja' | 'ko' | 'cs'
 
@@ -134,7 +134,7 @@ export interface UiMessages {
   quotaStatusOk: string
   themeMenuAriaLabel: string
   themeTriggerTooltip: (themeLabel: string) => string
-  themeOptions: Record<'orca' | 'terminal' | 'aaa', { label: string; description: string }>
+  themeOptions: Record<PanelTheme, { label: string; description: string }>
   aaaStatusTags: {
     working: string
     thinking: string
@@ -309,9 +309,17 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
         label: '跟隨 Orca',
         description: '自動同步 Orca 外觀深淺主題'
       },
+      'glass-light': {
+        label: '液態玻璃・亮',
+        description: '明亮光場與懸浮水滴折射膠囊'
+      },
+      'glass-dark': {
+        label: '液態玻璃・暗',
+        description: '深邃光場與懸浮水滴折射膠囊'
+      },
       terminal: {
         label: 'Terminal',
-        description: '固定深碳黑終端與等寬字監控風格'
+        description: '深碳黑終端與等寬字監控風格'
       },
       aaa: {
         label: '視弱友善 3A',
@@ -500,9 +508,17 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
         label: '跟随 Orca',
         description: '自动同步 Orca 外观深浅主题'
       },
+      'glass-light': {
+        label: '液态玻璃・亮',
+        description: '明亮光场与悬浮水滴折射胶囊'
+      },
+      'glass-dark': {
+        label: '液态玻璃・暗',
+        description: '深邃光场与悬浮水滴折射胶囊'
+      },
       terminal: {
         label: 'Terminal',
-        description: '固定深碳黑终端与等宽字监控风格'
+        description: '深碳黑终端与等宽字监控风格'
       },
       aaa: {
         label: '视弱友好 3A',
@@ -690,6 +706,14 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       orca: {
         label: 'Follow Orca',
         description: 'Match Orca dark or light appearance'
+      },
+      'glass-light': {
+        label: 'Liquid Glass · Light',
+        description: 'Bright sculpted light field & floating glass capsule'
+      },
+      'glass-dark': {
+        label: 'Liquid Glass · Dark',
+        description: 'Deep sapphire light field & floating glass capsule'
       },
       terminal: {
         label: 'Terminal',
@@ -882,6 +906,14 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
         label: 'Orca に連動',
         description: 'Orca のダーク／ライト外観に自動追従'
       },
+      'glass-light': {
+        label: 'リキッドグラス・明',
+        description: '明るい光場と浮遊ガラスカプセル'
+      },
+      'glass-dark': {
+        label: 'リキッドグラス・暗',
+        description: '深海光場と浮遊ガラスカプセル'
+      },
       terminal: {
         label: 'Terminal',
         description: '固定チャコール背景と等幅フォント監視'
@@ -1073,6 +1105,14 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
         label: 'Orca 따르기',
         description: 'Orca 다크/라이트 테마 자동 동기화'
       },
+      'glass-light': {
+        label: '리퀴드 글래스 · 라이트',
+        description: '밝은 광장 캔버스와 플로팅 글래스 캡슐'
+      },
+      'glass-dark': {
+        label: '리퀴드 글래스 · 다크',
+        description: '깊은 사파이어 광장과 플로팅 글래스 캡슐'
+      },
       terminal: {
         label: 'Terminal',
         description: '고정 다크 차콜 터미널과 고정폭 모니터링'
@@ -1263,6 +1303,14 @@ const MESSAGES: Record<SupportedLocale, UiMessages> = {
       orca: {
         label: 'Podle Orca',
         description: 'Automaticky sladit tmavý a světlý vzhled Orca'
+      },
+      'glass-light': {
+        label: 'Tekuté sklo · Světlý',
+        description: 'Světlé optické plátno a plovoucí skleněná kapsle'
+      },
+      'glass-dark': {
+        label: 'Tekuté sklo · Tmavý',
+        description: 'Tmavé safírové plátno a plovoucí skleněná kapsle'
       },
       terminal: {
         label: 'Terminal',

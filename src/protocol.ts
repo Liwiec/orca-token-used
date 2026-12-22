@@ -6,7 +6,7 @@ export type DashboardTab = 'live' | 'sessions' | 'day' | 'week' | 'month' | 'quo
 
 export type ViewTab = DashboardTab
 
-export type PanelTheme = 'orca' | 'terminal' | 'aaa'
+export type PanelTheme = 'orca' | 'glass-light' | 'glass-dark' | 'terminal' | 'aaa'
 
 export type ScopeMode = 'all' | 'worktree'
 

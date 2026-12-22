@@ -7,6 +7,15 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <svg class="tp-glass-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="lg-edge-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.014 0.022" numOctaves="2" seed="7" result="noise" />
+          <feGaussianBlur in="noise" stdDeviation="1.6" result="softNoise" />
+          <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="6" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
     <div id="app" class="tp-shell"></div>
     <script type="module" src="./app.ts"></script>
   </body>

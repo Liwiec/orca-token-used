@@ -228,7 +228,7 @@ describe('Top 5 UI/UX Item 1: Scheme A Cross-Plugin Semantic Colors, Contrast & 
   test('enforces exact Scheme A semantic color table and WCAG 2.2 AA/AAA contrast ratios across all 4 themes', () => {
     const css = fs.readFileSync(CSS_PATH, 'utf8')
     const darkBlock = extractCssBlock(css, ':root {')
-    const lightBlock = extractCssBlock(css, 'html.light:not([data-tp-theme="terminal"]):not([data-tp-theme="aaa"]) {')
+    const lightBlock = extractCssBlock(css, 'html.light[data-tp-theme="orca"],')
     const terminalBlock = extractCssBlock(css, 'html[data-tp-theme="terminal"] {')
     const aaaBlock = extractCssBlock(css, 'html[data-tp-theme="aaa"] {')
 

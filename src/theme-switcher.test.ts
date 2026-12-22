@@ -339,11 +339,20 @@ function mountThemePanelEnv(
   const triggerNode = makeMockNode('button', { themeTrigger: '1' }, 'btn-theme-menu', menuWrapNode)
   const optionNodes: Record<PanelTheme, MockNode> = {
     orca: makeMockNode('button', { themeOption: 'orca' }, '', menuWrapNode),
+    'glass-light': makeMockNode('button', { themeOption: 'glass-light' }, '', menuWrapNode),
+    'glass-dark': makeMockNode('button', { themeOption: 'glass-dark' }, '', menuWrapNode),
     terminal: makeMockNode('button', { themeOption: 'terminal' }, '', menuWrapNode),
     aaa: makeMockNode('button', { themeOption: 'aaa' }, '', menuWrapNode)
   }
 
-  for (const n of [triggerNode, optionNodes.orca, optionNodes.terminal, optionNodes.aaa]) {
+  for (const n of [
+    triggerNode,
+    optionNodes.orca,
+    optionNodes['glass-light'],
+    optionNodes['glass-dark'],
+    optionNodes.terminal,
+    optionNodes.aaa
+  ]) {
     const origFocus = n.focus
     n.focus = (opts?: unknown) => {
       origFocus(opts)
@@ -367,6 +376,8 @@ function mountThemePanelEnv(
       return (
         el === triggerNode ||
         el === optionNodes.orca ||
+        el === optionNodes['glass-light'] ||
+        el === optionNodes['glass-dark'] ||
         el === optionNodes.terminal ||
         el === optionNodes.aaa ||
         el === menuWrapNode
@@ -379,7 +390,13 @@ function mountThemePanelEnv(
     },
     querySelectorAll(selector: string): MockNode[] {
       if (selector === '[data-theme-option]' && html.includes('id="tp-theme-menu"')) {
-        return [optionNodes.orca, optionNodes.terminal, optionNodes.aaa]
+        return [
+          optionNodes.orca,
+          optionNodes['glass-light'],
+          optionNodes['glass-dark'],
+          optionNodes.terminal,
+          optionNodes.aaa
+        ]
       }
       return []
     }
@@ -555,12 +572,15 @@ function mountThemePanelEnv(
 describe('Item 488: Theme Switcher Persistence & Safe Fallback', () => {
   test('tp.theme defaults to orca, normalizes dirty values, survives localStorage exceptions, and persists switches', async () => {
     assert.equal(THEME_STORAGE_KEY, 'tp.theme')
-    assert.deepEqual([...PANEL_THEMES], ['orca', 'terminal', 'aaa'])
+    assert.deepEqual([...PANEL_THEMES], ['orca', 'glass-light', 'glass-dark', 'terminal', 'aaa'])
     assert.equal(normalizePanelTheme(null), 'orca')
     assert.equal(normalizePanelTheme(undefined), 'orca')
     assert.equal(normalizePanelTheme(''), 'orca')
     assert.equal(normalizePanelTheme('neon-dark'), 'orca')
     assert.equal(normalizePanelTheme('AAA'), 'orca')
+    assert.equal(normalizePanelTheme('glass'), 'glass-dark')
+    assert.equal(normalizePanelTheme('glass-light'), 'glass-light')
+    assert.equal(normalizePanelTheme('glass-dark'), 'glass-dark')
     assert.equal(normalizePanelTheme('terminal'), 'terminal')
     assert.equal(normalizePanelTheme('aaa'), 'aaa')
     assert.equal(normalizePanelTheme('orca'), 'orca')
@@ -665,7 +685,7 @@ describe('Item 488: Theme Menu ARIA, Keyboard Navigation, Dismissal & 2s Re-rend
     assert.ok(htmlOpen.includes('aria-expanded="true"'))
     assert.ok(htmlOpen.includes('role="menu"'))
     const radioMatches = htmlOpen.match(/role="menuitemradio"/g) ?? []
-    assert.equal(radioMatches.length, 3, 'Menu must render 3 menuitemradio options')
+    assert.equal(radioMatches.length, 5, 'Menu must render 5 menuitemradio options')
     assert.ok(htmlOpen.includes('data-theme-option="terminal"') && htmlOpen.includes('aria-checked="true"'))
 
     // Runtime keyboard cycling + Home/End + Enter/Space + outside click + window.blur
@@ -680,8 +700,12 @@ describe('Item 488: Theme Menu ARIA, Keyboard Navigation, Dismissal & 2s Re-rend
       assert.ok(env.getHtml().includes('id="tp-theme-menu"'))
       assert.equal(env.getActiveElement(), env.optionNodes.orca)
 
-      // ArrowDown cycles orca -> terminal -> aaa -> orca
+      // ArrowDown cycles orca -> glass-light -> glass-dark -> terminal -> aaa -> orca
       assert.equal(env.keydownApp(env.optionNodes.orca, 'ArrowDown'), true)
+      assert.equal(env.getActiveElement(), env.optionNodes['glass-light'])
+      assert.equal(env.keydownApp(env.optionNodes['glass-light'], 'ArrowDown'), true)
+      assert.equal(env.getActiveElement(), env.optionNodes['glass-dark'])
+      assert.equal(env.keydownApp(env.optionNodes['glass-dark'], 'ArrowDown'), true)
       assert.equal(env.getActiveElement(), env.optionNodes.terminal)
       assert.equal(env.keydownApp(env.optionNodes.terminal, 'ArrowDown'), true)
       assert.equal(env.getActiveElement(), env.optionNodes.aaa)
@@ -823,11 +847,11 @@ describe('Item 488: Theme Menu ARIA, Keyboard Navigation, Dismissal & 2s Re-rend
       await env.clickApp(botChip)
       assert.ok(env.getHtml().includes('data-bot-filter="Atlas" aria-pressed="true"'))
 
-      // Open theme menu and move focus to terminal option
+      // Open theme menu and move focus to glass-light option
       env.keydownApp(env.triggerNode, 'ArrowDown')
       env.keydownApp(env.optionNodes.orca, 'ArrowDown')
-      assert.equal(env.getActiveElement(), env.optionNodes.terminal)
-      const prevFocusCount = env.optionNodes.terminal.focusCalls
+      assert.equal(env.getActiveElement(), env.optionNodes['glass-light'])
+      const prevFocusCount = env.optionNodes['glass-light'].focusCalls
 
       // Trigger 2s dashboard.updated full re-render -> menu stays open & focus restored
       const nextSnap = makeSnapshot(snap.generatedAt + 2000)
@@ -835,7 +859,7 @@ describe('Item 488: Theme Menu ARIA, Keyboard Navigation, Dismissal & 2s Re-rend
       assert.ok(env.getHtml().includes('id="tp-theme-menu"'), '2s dashboard.updated must NOT close theme menu')
       assert.ok(env.getHtml().includes('aria-expanded="true"'))
       assert.ok(
-        env.optionNodes.terminal.focusCalls > prevFocusCount,
+        env.optionNodes['glass-light'].focusCalls > prevFocusCount,
         '2s dashboard.updated must restore focus onto the active theme option'
       )
 
@@ -948,8 +972,14 @@ describe('Item 488: CSS Variable Discipline, 3A Semantic Tags & Reduced Motion S
     const css = fs.readFileSync(path.join(process.cwd(), 'src/panel/styles.css'), 'utf8')
     assert.equal(/html\s*\{[^}]*font-size\s*:/i.test(css), false, 'Must not set html { font-size }')
     assert.equal(/body\s*\{[^}]*zoom\s*:/i.test(css), false, 'Must not use body { zoom }')
-    const rawLightMatches = css.match(/html\.light(?![:\w-])/g) ?? []
-    assert.equal(rawLightMatches.length, 0, 'Every html.light rule must exclude terminal and aaa themes')
+    const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rawLightMatches =
+      cssNoComments.match(/html\.light(?!\[data-tp-theme="orca"\]|:not\(\[data-tp-theme\]\))/g) ?? []
+    assert.equal(
+      rawLightMatches.length,
+      0,
+      'Every html.light rule must positively target [data-tp-theme="orca"] or :not([data-tp-theme])'
+    )
   })
 })
 

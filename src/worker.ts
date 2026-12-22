@@ -60,8 +60,18 @@ const LOCALE_STORAGE_KEY = 'lastLocale.v1'
 export const WORKER_THEME_STORAGE_KEY = 'tp.theme.v1'
 const VALID_TABS: readonly ViewTab[] = ['live', 'sessions', 'day', 'week', 'month', 'quotas']
 
-function parseStoredTheme(raw: unknown): PanelTheme | null {
-  return raw === 'orca' || raw === 'terminal' || raw === 'aaa' ? raw : null
+export function parseStoredTheme(raw: unknown): PanelTheme | null {
+  if (
+    raw === 'orca' ||
+    raw === 'glass-light' ||
+    raw === 'glass-dark' ||
+    raw === 'terminal' ||
+    raw === 'aaa'
+  ) {
+    return raw
+  }
+  if (raw === 'glass') return 'glass-dark'
+  return null
 }
 export const MAX_TAB_TITLE_CONCURRENCY = 3
 export const BOT_OWNERSHIP_TTL_MS = 60_000
